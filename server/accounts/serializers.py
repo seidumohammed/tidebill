@@ -25,6 +25,9 @@ class SessionWorkspaceSerializer(serializers.ModelSerializer):
 class SessionSerializer(serializers.Serializer):
     user = UserSerializer(allow_null=True)
     workspaces = SessionWorkspaceSerializer(many=True)
+    is_demo = serializers.BooleanField()
+    demo_available = serializers.BooleanField()
+    registration_open = serializers.BooleanField()
 
 
 class SignInSerializer(serializers.Serializer):

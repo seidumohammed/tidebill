@@ -43,7 +43,7 @@ def test_sign_in_and_out(acme):
     body = {"email": "Owner@acme.test", "password": PASSWORD}
     assert client.post("/api/auth/sign-in/", body, format="json").status_code == 200
     assert client.post("/api/auth/sign-out/").status_code == 204
-    assert client.get("/api/auth/session/").json() == {"user": None, "workspaces": []}
+    assert client.get("/api/auth/session/").json()["user"] is None
 
 
 def test_sign_in_gives_the_same_answer_for_unknown_email_and_wrong_password(acme):

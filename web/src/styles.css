@@ -115,6 +115,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 0.6rem; }
   .figures dd { font-size: 1.7rem; }
 }
 
+.demo { display: grid; gap: 0.6rem; padding-bottom: 1.4rem; border-bottom: 1px solid var(--line); }
 h3 { margin: 0; font-size: 1rem; }
 .block { display: block; }
 .nowrap { white-space: nowrap; }

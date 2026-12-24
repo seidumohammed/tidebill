@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { client, unwrap } from "../api";
-import { useSetSession } from "../session";
+import { useSession, useSetSession } from "../session";
 import { ErrorNote, Field, fieldErrors } from "../ui";
 
 const values = (form: HTMLFormElement) => Object.fromEntries(new FormData(form)) as Record<string, string>;
@@ -27,6 +27,11 @@ function Welcome({ title, children }: { title: string; children: ReactNode }) {
 
 export function SignIn() {
   const setSession = useSetSession();
+  const site = useSession().data;
+  const demo = useMutation({
+    mutationFn: () => unwrap(client.POST("/api/auth/demo/")),
+    onSuccess: setSession,
+  });
   const signIn = useMutation({
     mutationFn: (body: { email: string; password: string }) => unwrap(client.POST("/api/auth/sign-in/", { body })),
     onSuccess: setSession,
@@ -39,6 +44,15 @@ export function SignIn() {
   }
   return (
     <Welcome title="Sign in">
+      {site?.demo_available && (
+        <div className="demo">
+          <button className="primary" disabled={demo.isPending} onClick={() => demo.mutate()}>
+            {demo.isPending ? "Opening the demo…" : "Explore the demo"}
+          </button>
+          <p className="muted">No account needed. Made-up data, view only.</p>
+          <ErrorNote error={demo.error} />
+        </div>
+      )}
       <form onSubmit={submit}>
         <Field label="Email" error={errors.email}>
           {(p) => <input {...p} name="email" type="email" autoComplete="email" required />}
@@ -47,13 +61,15 @@ export function SignIn() {
           {(p) => <input {...p} name="password" type="password" autoComplete="current-password" required />}
         </Field>
         <ErrorNote error={signIn.error} known={["email", "password"]} />
-        <button className="primary" disabled={signIn.isPending}>
+        <button className={site?.demo_available ? undefined : "primary"} disabled={signIn.isPending}>
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </button>
       </form>
-      <p className="muted">
-        New here? <Link to="/register">Create a workspace</Link>
-      </p>
+      {site?.registration_open && (
+        <p className="muted">
+          New here? <Link to="/register">Create a workspace</Link>
+        </p>
+      )}
     </Welcome>
   );
 }

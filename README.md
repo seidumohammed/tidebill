@@ -14,6 +14,7 @@ A subscription billing platform for small software businesses. Each business get
 - Invoices with gapless numbers for each business, which can be marked paid or voided but never edited
 - A billing command that is safe to run twice, or in two places at once
 - A log of who changed what
+- A one-click demo that can look at everything and change nothing
 - API documentation generated from the code, at `/api/docs/`
 
 ## Design decisions
@@ -29,6 +30,7 @@ A subscription billing platform for small software businesses. Each business get
 | Invoices copy the customer and plan details | Renaming a customer must not change an old invoice |
 | Plan changes wait for the next renewal, except during a trial | No part-month charges or credits to explain |
 | Billing returns to its original day after a short month | 31 January, 28 February, then 31 March again |
+| Django serves the built interface | One address, so cookies stay simple and there is one thing to deploy |
 | Session cookies, not tokens in browser storage | Scripts on the page cannot read the session cookie |
 | TypeScript types are generated from the API | A changed field breaks the build, not the live page |
 
@@ -65,6 +67,12 @@ Open http://localhost:5670. Local demo accounts, both with the password `tidebil
 - `viewer@example.com` can only look
 
 All demo people and companies are made up.
+
+## Put it online
+
+`Dockerfile` builds one image that serves both the API and the interface. `render.yaml` sets it up on Render, and [docs/go-live.md](docs/go-live.md) has the steps. On a live server the demo accounts have no password, and registration and the admin site are off unless switched on.
+
+To try the live settings locally, run `npm run build` in `web`, then `python scripts/live_check.py`, and open http://localhost:8040.
 
 ## Checks
 

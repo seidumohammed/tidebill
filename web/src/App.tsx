@@ -23,7 +23,7 @@ export function App() {
   if (!session.data.user)
     return (
       <Routes>
-        <Route path="/register" element={<Register />} />
+        {session.data.registration_open && <Route path="/register" element={<Register />} />}
         <Route path="*" element={<SignIn />} />
       </Routes>
     );
@@ -49,7 +49,7 @@ function Shell({ session }: { session: Session }) {
   const setSession = useSetSession();
   const signOut = useMutation({
     mutationFn: () => unwrap(client.POST("/api/auth/sign-out/")),
-    onSuccess: () => setSession({ user: null, workspaces: [] }),
+    onSuccess: () => setSession({ ...session, user: null, workspaces: [], is_demo: false }),
   });
   const workspace = session.workspaces.find((item) => item.slug === slug);
   if (!workspace) return <Navigate to="/" replace />;
@@ -90,6 +90,12 @@ function Shell({ session }: { session: Session }) {
         </div>
       </aside>
       <main key={slug}>
+        {session.is_demo && (
+          <p className="note">
+            You are viewing a demo with made-up data. Everything is view only.{" "}
+            <a href="https://github.com/seidumohammed/tidebill">See the code on GitHub</a>
+          </p>
+        )}
         <ErrorNote error={signOut.error} />
         <Outlet context={workspace} />
       </main>

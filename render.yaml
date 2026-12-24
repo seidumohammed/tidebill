@@ -1,0 +1,26 @@
+# Render reads this file to create the live demo. The database is on Neon, because Render's own free
+# database is deleted after about 30 days.
+services:
+  - type: web
+    name: tidebill
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Render asks for this once. Paste the Neon connection string.
+      - key: DEMO_ENABLED
+        value: "true"
+      - key: REGISTRATION_OPEN
+        value: "false"
+      - key: ADMIN_ENABLED
+        value: "false"
+      - key: BEHIND_PROXY
+        value: "true"
+      - key: SECURE_SSL_REDIRECT
+        value: "false" # Render's own proxy handles HTTPS before requests reach the app.

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/auth/demo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description One-click entry to the demo workspace, with an account that can only look. */
+        post: operations["auth_demo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register/": {
         parameters: {
             query?: never;
@@ -643,6 +660,9 @@ export interface components {
         Session: {
             user: components["schemas"]["User"] | null;
             workspaces: components["schemas"]["SessionWorkspace"][];
+            is_demo: boolean;
+            demo_available: boolean;
+            registration_open: boolean;
         };
         SessionWorkspace: {
             name: string;
@@ -704,6 +724,25 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    auth_demo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
     auth_register_create: {
         parameters: {
             query?: never;

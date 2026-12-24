@@ -1,15 +1,17 @@
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db import IntegrityError, transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from workspaces.demo import VISITOR_EMAIL, demo_visitor
 from workspaces.services import create_workspace
 
 from .models import User
@@ -17,11 +19,16 @@ from .serializers import RegisterSerializer, SessionSerializer, SignInSerializer
 
 
 def session_response(user, status_code=status.HTTP_200_OK):
-    if user.is_authenticated:
-        memberships = user.memberships.select_related("workspace").order_by("workspace__name")
-        data = {"user": user, "workspaces": memberships}
-    else:
-        data = {"user": None, "workspaces": []}
+    signed_in = user.is_authenticated
+    data = {
+        "user": user if signed_in else None,
+        "workspaces": user.memberships.select_related("workspace").order_by("workspace__name")
+        if signed_in
+        else [],
+        "is_demo": settings.DEMO_ENABLED and signed_in and user.email == VISITOR_EMAIL,
+        "demo_available": settings.DEMO_ENABLED,
+        "registration_open": settings.REGISTRATION_OPEN,
+    }
     return Response(SessionSerializer(data).data, status=status_code)
 
 
@@ -36,7 +43,7 @@ class SessionView(APIView):
         return session_response(request.user)
 
 
-# DRF only checks CSRF for signed-in users, so the two views used before sign-in check it themselves.
+# DRF only checks CSRF for signed-in users, so the views used before sign-in check it themselves.
 @method_decorator(csrf_protect, name="dispatch")
 class SignInView(APIView):
     permission_classes = [AllowAny]
@@ -64,6 +71,8 @@ class RegisterView(APIView):
 
     @extend_schema(request=RegisterSerializer, responses={201: SessionSerializer})
     def post(self, request):
+        if not settings.REGISTRATION_OPEN:
+            raise PermissionDenied("Registration is closed on this site.")
         form = RegisterSerializer(data=request.data)
         form.is_valid(raise_exception=True)
         data = form.validated_data
@@ -76,6 +85,23 @@ class RegisterView(APIView):
             raise ValidationError({"email": ["An account with this email already exists."]}) from error
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         return session_response(user, status.HTTP_201_CREATED)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class DemoSignInView(APIView):
+    """One-click entry to the demo workspace, with an account that can only look."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "demo"
+
+    @extend_schema(request=None, responses=SessionSerializer)
+    def post(self, request):
+        user = demo_visitor() if settings.DEMO_ENABLED else None
+        if user is None:
+            raise NotFound("The demo is not available.")
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        return session_response(user)
 
 
 class SignOutView(APIView):
