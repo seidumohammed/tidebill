@@ -83,6 +83,12 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
       - name: search
         required: false
         in: query
@@ -261,6 +267,143 @@ paths:
               schema:
                 $ref: '#/components/schemas/Customer'
           description: ''
+  /api/workspaces/{workspace_slug}/invoices/:
+    get:
+      operationId: workspaces_invoices_list
+      description: Invoices are created by billing and cannot be edited, only marked
+        paid or voided.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - all
+          - open
+          - paid
+          - void
+          default: all
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvoiceList'
+          description: ''
+  /api/workspaces/{workspace_slug}/invoices/{id}/:
+    get:
+      operationId: workspaces_invoices_retrieve
+      description: Invoices are created by billing and cannot be edited, only marked
+        paid or voided.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/workspaces/{workspace_slug}/invoices/{id}/mark-paid/:
+    post:
+      operationId: workspaces_invoices_mark_paid_create
+      description: Invoices are created by billing and cannot be edited, only marked
+        paid or voided.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/workspaces/{workspace_slug}/invoices/{id}/void/:
+    post:
+      operationId: workspaces_invoices_void_create
+      description: Invoices are created by billing and cannot be edited, only marked
+        paid or voided.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
   /api/workspaces/{workspace_slug}/members/:
     get:
       operationId: workspaces_members_list
@@ -269,6 +412,12 @@ paths:
         required: false
         in: query
         description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
         schema:
           type: integer
       - in: path
@@ -317,6 +466,12 @@ paths:
         required: false
         in: query
         description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
         schema:
           type: integer
       - name: search
@@ -497,6 +652,209 @@ paths:
               schema:
                 $ref: '#/components/schemas/Plan'
           description: ''
+  /api/workspaces/{workspace_slug}/subscriptions/:
+    get:
+      operationId: workspaces_subscriptions_list
+      description: Turns a broken billing rule into a 409 response that the interface
+        can show.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - all
+          - cancelled
+          - live
+          default: live
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSubscriptionList'
+          description: ''
+    post:
+      operationId: workspaces_subscriptions_create
+      description: Turns a broken billing rule into a 409 response that the interface
+        can show.
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartSubscriptionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/workspaces/{workspace_slug}/subscriptions/{id}/:
+    get:
+      operationId: workspaces_subscriptions_retrieve
+      description: Turns a broken billing rule into a 409 response that the interface
+        can show.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this subscription.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/workspaces/{workspace_slug}/subscriptions/{id}/cancel/:
+    post:
+      operationId: workspaces_subscriptions_cancel_create
+      description: Turns a broken billing rule into a 409 response that the interface
+        can show.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this subscription.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelSubscriptionRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/workspaces/{workspace_slug}/subscriptions/{id}/change-plan/:
+    post:
+      operationId: workspaces_subscriptions_change_plan_create
+      description: Turns a broken billing rule into a 409 response that the interface
+        can show.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this subscription.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePlanRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/workspaces/{workspace_slug}/subscriptions/{id}/resume/:
+    post:
+      operationId: workspaces_subscriptions_resume_create
+      description: Turns a broken billing rule into a 409 response that the interface
+        can show.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this subscription.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
 components:
   schemas:
     Activity:
@@ -507,7 +865,8 @@ components:
           readOnly: true
         actor_name:
           type: string
-          default: Deleted user
+          description: Kept as it was at the time.
+          maxLength: 120
         action:
           type: string
           maxLength: 60
@@ -520,9 +879,37 @@ components:
           readOnly: true
       required:
       - action
+      - actor_name
       - created_at
       - id
       - subject
+    AmountDue:
+      type: object
+      properties:
+        currency:
+          type: string
+        invoices:
+          type: integer
+        total_minor:
+          type: integer
+      required:
+      - currency
+      - invoices
+      - total_minor
+    CancelSubscriptionRequest:
+      type: object
+      properties:
+        immediately:
+          type: boolean
+          default: false
+    ChangePlanRequest:
+      type: object
+      properties:
+        plan:
+          type: string
+          format: uuid
+      required:
+      - plan
     CurrencyEnum:
       enum:
       - GHS
@@ -603,6 +990,97 @@ components:
       description: |-
         * `month` - Monthly
         * `year` - Yearly
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+        customer_name:
+          type: string
+          maxLength: 120
+        customer_email:
+          type: string
+          format: email
+          maxLength: 254
+        status:
+          $ref: '#/components/schemas/InvoiceStatusEnum'
+        is_overdue:
+          type: boolean
+          readOnly: true
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
+        total_minor:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        issued_on:
+          type: string
+          format: date
+        due_on:
+          type: string
+          format: date
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+      required:
+      - currency
+      - customer_email
+      - customer_name
+      - due_on
+      - id
+      - is_overdue
+      - issued_on
+      - lines
+      - number
+      - total_minor
+    InvoiceLine:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        description:
+          type: string
+          maxLength: 200
+        quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        unit_amount_minor:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        amount_minor:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+      required:
+      - amount_minor
+      - description
+      - id
+      - unit_amount_minor
+    InvoiceStatusEnum:
+      enum:
+      - open
+      - paid
+      - void
+      type: string
+      description: |-
+        * `open` - Open
+        * `paid` - Paid
+        * `void` - Void
     Member:
       type: object
       properties:
@@ -630,6 +1108,12 @@ components:
           type: integer
         active_plans:
           type: integer
+        live_subscriptions:
+          type: integer
+        amounts_due:
+          type: array
+          items:
+            $ref: '#/components/schemas/AmountDue'
         recent_activity:
           type: array
           items:
@@ -637,7 +1121,9 @@ components:
       required:
       - active_customers
       - active_plans
+      - amounts_due
       - archived_customers
+      - live_subscriptions
       - recent_activity
     PaginatedCustomerList:
       type: object
@@ -662,6 +1148,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Customer'
+    PaginatedInvoiceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
     PaginatedMemberList:
       type: object
       required:
@@ -708,6 +1217,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Plan'
+    PaginatedSubscriptionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subscription'
     PatchedCustomerRequest:
       type: object
       properties:
@@ -897,6 +1429,83 @@ components:
       required:
       - email
       - password
+    StartSubscriptionRequest:
+      type: object
+      properties:
+        customer:
+          type: string
+          format: uuid
+        plan:
+          type: string
+          format: uuid
+      required:
+      - customer
+      - plan
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          $ref: '#/components/schemas/SubscriptionCustomer'
+        plan:
+          $ref: '#/components/schemas/Plan'
+        scheduled_plan:
+          allOf:
+          - $ref: '#/components/schemas/Plan'
+          nullable: true
+        status:
+          $ref: '#/components/schemas/SubscriptionStatusEnum'
+        current_period_start:
+          type: string
+          format: date
+        current_period_end:
+          type: string
+          format: date
+        cancel_at_period_end:
+          type: boolean
+        ended_on:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - current_period_end
+      - current_period_start
+      - customer
+      - id
+      - plan
+      - scheduled_plan
+      - status
+    SubscriptionCustomer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
+      - id
+      - name
+    SubscriptionStatusEnum:
+      enum:
+      - trialing
+      - active
+      - cancelled
+      type: string
+      description: |-
+        * `trialing` - In trial
+        * `active` - Active
+        * `cancelled` - Cancelled
     User:
       type: object
       properties:

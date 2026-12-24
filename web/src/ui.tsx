@@ -71,3 +71,25 @@ export function StatusTabs<T extends string>(props: { value: T; options: readonl
     </div>
   );
 }
+
+export const PAGE_SIZE = 20;
+
+type PagerProps = { page: number; total: number; noun: string; onChange: (page: number) => void };
+
+export function Pager({ page, total, noun, onChange }: PagerProps) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (pages === 1 && page === 1) return null;
+  return (
+    <nav className="pager" aria-label="Pages">
+      <button disabled={page === 1} onClick={() => onChange(page - 1)}>
+        Previous
+      </button>
+      <span>
+        Page {page} of {pages}, {total} {noun}
+      </span>
+      <button disabled={page >= pages} onClick={() => onChange(page + 1)}>
+        Next
+      </button>
+    </nav>
+  );
+}

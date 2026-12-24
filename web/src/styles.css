@@ -73,7 +73,7 @@ aside nav a.active { background: #ffffff22; color: #fff; font-weight: 600; }
 .tabs button { border-color: transparent; background: transparent; }
 .tabs button[aria-pressed="true"] { background: #dce9e4; font-weight: 600; }
 
-.figures { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); }
+.figures { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--line); }
 .figures div { padding: 1.1rem 1.4rem; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .figures div:first-child { padding-left: 0; }
 .figures div + div { border-left: 1px solid var(--line); }
@@ -113,4 +113,29 @@ dialog footer { display: flex; justify-content: flex-end; gap: 0.6rem; }
   .person { grid-template-columns: 1fr auto; align-items: center; margin: 0; }
   .figures div { padding: 0.8rem; }
   .figures dd { font-size: 1.7rem; }
+}
+
+h3 { margin: 0; font-size: 1rem; }
+.block { display: block; }
+.nowrap { white-space: nowrap; }
+.figure { font-variant-numeric: tabular-nums; }
+.stack { display: grid; gap: 1rem; }
+.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.6rem; }
+.danger { display: grid; gap: 0.6rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.danger .actions { justify-content: flex-start; }
+button.destructive { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 600; }
+button.link { border: 0; padding: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; }
+.badge { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 5px; font-size: 0.85rem; font-weight: 600; white-space: nowrap; background: #e6ebe9; color: #42544f; }
+.badge.good { background: #d9eee5; color: #0a5a47; }
+.badge.info { background: #dde8f4; color: #234f7d; }
+.badge.warn { background: #fbeac6; color: #6d4a05; }
+.badge.bad { background: #f9ddda; color: #8f251e; }
+table.lines th, table.lines td { padding-inline: 0; }
+table.lines tfoot { font-weight: 700; }
+table.lines tfoot th { font-size: 1rem; color: inherit; }
+@media (max-width: 760px) {
+  .shell > aside nav { overflow-x: auto; }
+  .figures { grid-template-columns: 1fr 1fr; }
+  .figures div:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .figures div:nth-child(n + 3) { border-top: 1px solid var(--line); }
 }

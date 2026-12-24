@@ -101,3 +101,141 @@ class Plan(WorkspaceRecord):
 
     def __str__(self):
         return self.name
+
+
+class Subscription(models.Model):
+    """A customer's agreement to pay for a plan.
+
+    The current period runs from current_period_start up to, but not including, current_period_end.
+    Change these rows through billing.services, which locks them and keeps the rules.
+    """
+
+    class Status(models.TextChoices):
+        TRIALING = "trialing", "In trial"
+        ACTIVE = "active", "Active"
+        CANCELLED = "cancelled", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="subscriptions")
+    customer = models.ForeignKey(Customer, on_delete=models.RESTRICT, related_name="subscriptions")
+    plan = models.ForeignKey(Plan, on_delete=models.RESTRICT, related_name="subscriptions")
+    scheduled_plan = models.ForeignKey(
+        Plan,
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Starts at renewal.",
+    )
+    status = models.CharField(max_length=10, choices=Status)
+    anchor_day = models.PositiveSmallIntegerField(help_text="Day of the month billing falls on.")
+    current_period_start = models.DateField()
+    current_period_end = models.DateField()
+    cancel_at_period_end = models.BooleanField(default=False)
+    ended_on = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["customer"],
+                condition=~models.Q(status="cancelled"),
+                name="one_live_subscription_per_customer",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["trialing", "active", "cancelled"]),
+                name="subscription_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(current_period_end__gt=models.F("current_period_start")),
+                name="subscription_period_forward",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status="cancelled", ended_on__isnull=False)
+                | (~models.Q(status="cancelled") & models.Q(ended_on__isnull=True)),
+                name="subscription_ended_only_if_cancelled",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["current_period_end"],
+                condition=~models.Q(status="cancelled"),
+                name="subscription_due",
+            ),
+            models.Index(fields=["workspace", "-created_at"], name="subscription_recent"),
+        ]
+
+    def __str__(self):
+        return f"{self.customer} on {self.plan}"
+
+
+class Invoice(models.Model):
+    """A request for payment. Names and prices are copied in, so later edits never change an old invoice."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        PAID = "paid", "Paid"
+        VOID = "void", "Void"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="invoices")
+    subscription = models.ForeignKey(Subscription, on_delete=models.RESTRICT, related_name="invoices")
+    customer = models.ForeignKey(Customer, on_delete=models.RESTRICT, related_name="invoices")
+    number = models.PositiveIntegerField()
+    customer_name = models.CharField(max_length=120)
+    customer_email = models.EmailField()
+    status = models.CharField(max_length=5, choices=Status, default=Status.OPEN)
+    currency = models.CharField(max_length=3, choices=Currency)
+    total_minor = models.PositiveBigIntegerField()
+    period_start = models.DateField()
+    period_end = models.DateField()
+    issued_on = models.DateField()
+    due_on = models.DateField()
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "number"], name="invoice_number_unique_in_workspace"
+            ),
+            # The last line of defence against billing a customer twice for the same period.
+            models.UniqueConstraint(fields=["subscription", "period_start"], name="one_invoice_per_period"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["open", "paid", "void"]), name="invoice_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status="paid", paid_at__isnull=False)
+                | (~models.Q(status="paid") & models.Q(paid_at__isnull=True)),
+                name="invoice_paid_at_only_if_paid",
+            ),
+        ]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self):
+        return f"INV-{self.number:05}"
+
+
+class InvoiceLine(models.Model):
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="lines")
+    description = models.CharField(max_length=200)
+    quantity = models.PositiveIntegerField(default=1)
+    unit_amount_minor = models.PositiveBigIntegerField()
+    amount_minor = models.PositiveBigIntegerField()
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount_minor=models.F("quantity") * models.F("unit_amount_minor")),
+                name="invoice_line_adds_up",
+            )
+        ]
+
+    def __str__(self):
+        return self.description

@@ -2,8 +2,10 @@ import { useMutation } from "@tanstack/react-query";
 import { Navigate, NavLink, Outlet, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { client, unwrap, type Session } from "./api";
 import { Customers } from "./pages/Customers";
+import { Invoices } from "./pages/Invoices";
 import { Overview } from "./pages/Overview";
 import { Plans } from "./pages/Plans";
+import { Subscriptions } from "./pages/Subscriptions";
 import { Register, SignIn } from "./pages/Welcome";
 import { useSession, useSetSession } from "./session";
 import { ErrorNote } from "./ui";
@@ -32,6 +34,8 @@ export function App() {
       <Route path="/w/:slug" element={<Shell session={session.data} />}>
         <Route index element={<Overview />} />
         <Route path="customers" element={<Customers />} />
+        <Route path="subscriptions" element={<Subscriptions />} />
+        <Route path="invoices" element={<Invoices />} />
         <Route path="plans" element={<Plans />} />
       </Route>
       <Route path="*" element={<Navigate to={`/w/${first.slug}`} replace />} />
@@ -71,6 +75,8 @@ function Shell({ session }: { session: Session }) {
             Overview
           </NavLink>
           <NavLink to={`/w/${slug}/customers`}>Customers</NavLink>
+          <NavLink to={`/w/${slug}/subscriptions`}>Subscriptions</NavLink>
+          <NavLink to={`/w/${slug}/invoices`}>Invoices</NavLink>
           <NavLink to={`/w/${slug}/plans`}>Plans</NavLink>
         </nav>
         <div className="person">
