@@ -1,8 +1,12 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
 from accounts.models import User
+from billing import services
 from billing.models import Customer, Plan
 from workspaces.models import Membership, Role, Workspace
 from workspaces.services import record
@@ -35,7 +39,10 @@ class Command(BaseCommand):
             slug="brightdesk", defaults={"name": "Brightdesk Software"}
         )
         if not created:
-            self.stdout.write("The demo workspace already exists.")
+            if workspace.subscriptions.exists():
+                self.stdout.write("The demo workspace already exists.")
+            else:
+                self.add_billing_history(workspace)
             return
         users = []
         for email, name, role in PEOPLE:
@@ -60,6 +67,27 @@ class Command(BaseCommand):
             )
             if number > 22:
                 record(workspace, users[0], "customer.created", customer)
+        self.add_billing_history(workspace)
         self.stdout.write(
             self.style.SUCCESS("Demo workspace created. The sign-in details are in the README.")
         )
+
+    def add_billing_history(self, workspace):
+        """Replay the last 80 days, a day at a time, so the demo has a believable history."""
+        owner = User.objects.get(email=PEOPLE[0][0])
+        customers = list(workspace.customers.active().order_by("email")[:14])
+        plans = list(workspace.plans.active())
+        today = timezone.localdate()
+        for days_ago in range(80, -1, -1):
+            day = today - timedelta(days=days_ago)
+            for due in workspace.subscriptions.filter(current_period_end__lte=day):
+                services.renew_subscription(due.pk, today=day)
+            if days_ago % 6 == 2 and customers:
+                customer, plan = customers.pop(0), plans[len(customers) % len(plans)]
+                services.start_subscription(customer=customer, plan=plan, actor=owner, today=day)
+            for invoice in workspace.invoices.filter(status="open", issued_on__lte=day - timedelta(days=9)):
+                if invoice.number % 5:
+                    services.mark_invoice_paid(invoice, actor=owner)
+        leaving = workspace.subscriptions.filter(status="active").first()
+        services.cancel_subscription(leaving, actor=owner)
+        self.stdout.write("Added demo subscriptions and invoices.")

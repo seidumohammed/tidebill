@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { client, unwrap, type Plan, type PlanInput, type Status } from "../api";
 import { formatMoney, parseMoney } from "../money";
 import { useWorkspace } from "../session";
-import { Dialog, ErrorNote, Field, fieldErrors, StatusTabs } from "../ui";
+import { Dialog, ErrorNote, Field, fieldErrors, Pager, StatusTabs } from "../ui";
 
 const CURRENCIES: PlanInput["currency"][] = ["USD", "EUR", "GBP", "GHS", "NGN", "KES"];
 
@@ -79,17 +79,7 @@ export function Plans() {
           </li>
         ))}
       </ul>
-      {list.data && (page > 1 || list.data.next) && (
-        <nav className="pager" aria-label="Pages">
-          <button disabled={page === 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </button>
-          <span>Page {page}</span>
-          <button disabled={!list.data.next} onClick={() => setPage(page + 1)}>
-            Next
-          </button>
-        </nav>
-      )}
+      <Pager page={page} total={list.data?.count ?? 0} noun="plans" onChange={setPage} />
       {creating && (
         <PlanForm onClose={() => setCreating(false)} onSaved={() => (setCreating(false), refresh())} />
       )}

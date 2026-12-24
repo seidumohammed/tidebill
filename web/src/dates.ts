@@ -1,0 +1,4 @@
+const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+
+/** Formats "2027-01-31". Billing dates have no time, so they must not shift with the viewer's time zone. */
+export const formatDay = (value: string) => day.format(new Date(`${value}T00:00:00Z`));

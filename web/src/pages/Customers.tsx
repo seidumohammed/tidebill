@@ -2,9 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { client, unwrap, type Customer, type CustomerInput, type Status } from "../api";
 import { useWorkspace } from "../session";
-import { Dialog, ErrorNote, Field, fieldErrors, StatusTabs } from "../ui";
-
-const PAGE_SIZE = 20;
+import { Dialog, ErrorNote, Field, fieldErrors, Pager, StatusTabs } from "../ui";
 
 export function Customers() {
   const { slug, canEdit } = useWorkspace();
@@ -45,8 +43,6 @@ export function Customers() {
     ]);
 
   const rows = list.data?.results ?? [];
-  const total = list.data?.count ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <>
@@ -114,19 +110,7 @@ export function Customers() {
           </table>
         </div>
       )}
-      {pages > 1 && (
-        <nav className="pager" aria-label="Pages">
-          <button disabled={page === 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </button>
-          <span>
-            Page {page} of {pages}, {total} customers
-          </span>
-          <button disabled={page >= pages} onClick={() => setPage(page + 1)}>
-            Next
-          </button>
-        </nav>
-      )}
+      <Pager page={page} total={list.data?.count ?? 0} noun="customers" onChange={setPage} />
       {editing && (
         <CustomerForm
           customer={editing === "new" ? null : editing}

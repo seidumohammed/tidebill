@@ -4,8 +4,6 @@ from .models import Activity, Membership
 
 
 class ActivitySerializer(serializers.ModelSerializer):
-    actor_name = serializers.CharField(source="actor.name", default="Deleted user")
-
     class Meta:
         model = Activity
         fields = ["id", "actor_name", "action", "subject", "created_at"]
@@ -20,8 +18,16 @@ class MemberSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "email", "role"]
 
 
+class AmountDueSerializer(serializers.Serializer):
+    currency = serializers.CharField()
+    invoices = serializers.IntegerField()
+    total_minor = serializers.IntegerField()
+
+
 class OverviewSerializer(serializers.Serializer):
     active_customers = serializers.IntegerField()
     archived_customers = serializers.IntegerField()
     active_plans = serializers.IntegerField()
+    live_subscriptions = serializers.IntegerField()
+    amounts_due = AmountDueSerializer(many=True)
     recent_activity = ActivitySerializer(many=True)

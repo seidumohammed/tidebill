@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { client, unwrap } from "../api";
+import { formatMoney } from "../money";
 import { useWorkspace } from "../session";
 import { ErrorNote } from "../ui";
 
 const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 /** "customer.created" becomes "created customer". */
-const describe = (action: string) => action.split(".").reverse().join(" ");
+const describe = (action: string) => action.split(".").reverse().join(" ").replaceAll("_", " ");
 
 export function Overview() {
   const { slug, name, canEdit } = useWorkspace();
@@ -32,13 +33,27 @@ export function Overview() {
               <dd>{data.active_customers}</dd>
             </div>
             <div>
+              <dt>Live subscriptions</dt>
+              <dd>{data.live_subscriptions}</dd>
+            </div>
+            <div>
               <dt>Active plans</dt>
               <dd>{data.active_plans}</dd>
             </div>
-            <div>
-              <dt>Archived customers</dt>
-              <dd>{data.archived_customers}</dd>
-            </div>
+            {data.amounts_due.length === 0 && (
+              <div>
+                <dt>Waiting to be paid</dt>
+                <dd>None</dd>
+              </div>
+            )}
+            {data.amounts_due.map((due) => (
+              <div key={due.currency}>
+                <dt>
+                  Waiting to be paid, {due.invoices} {due.invoices === 1 ? "invoice" : "invoices"}
+                </dt>
+                <dd>{formatMoney(due.total_minor, due.currency)}</dd>
+              </div>
+            ))}
           </dl>
           {canEdit && data.active_plans === 0 && (
             <p className="note">

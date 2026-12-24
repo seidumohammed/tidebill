@@ -4,11 +4,20 @@ from django.utils.text import slugify
 
 from .models import Activity, Membership, Role, Workspace
 
+AUTOMATIC = "Tidebill"  # Shown when the system made the change, such as a renewal.
+
 
 def record(workspace, actor, action, subject):
-    """Call inside the same transaction as the change, so neither is saved without the other."""
+    """Call inside the same transaction as the change, so neither is saved without the other.
+
+    Pass actor=None for automatic changes.
+    """
     return Activity.objects.create(
-        workspace=workspace, actor=actor, action=action, subject=str(subject)[:200]
+        workspace=workspace,
+        actor=actor,
+        actor_name=actor.name if actor else AUTOMATIC,
+        action=action,
+        subject=str(subject)[:200],
     )
 
 

@@ -1,4 +1,4 @@
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from drf_spectacular.utils import extend_schema
 from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
@@ -20,7 +20,13 @@ class OverviewView(WorkspaceMixin, APIView):
             "active_customers": customers["active"],
             "archived_customers": customers["archived"],
             "active_plans": self.workspace.plans.filter(archived_at=None).count(),
-            "recent_activity": self.workspace.activity.select_related("actor")[:8],
+            "live_subscriptions": self.workspace.subscriptions.exclude(status="cancelled").count(),
+            # Different currencies are never added together.
+            "amounts_due": self.workspace.invoices.filter(status="open")
+            .values("currency")
+            .annotate(invoices=Count("id"), total_minor=Sum("total_minor"))
+            .order_by("currency"),
+            "recent_activity": self.workspace.activity.all()[:8],
         }
         return Response(OverviewSerializer(data).data)
 
