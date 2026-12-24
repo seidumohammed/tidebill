@@ -8,6 +8,8 @@
   --accent: #0b6e63;
   --sun: #f2b84b;
   --bad: #a8322a;
+  --up: #008573;
+  --down: #c8591c;
   font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
@@ -69,7 +71,7 @@ aside nav a.active { background: #ffffff22; color: #fff; font-weight: 600; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .toolbar input { max-width: 24rem; }
 .toolbar p { max-width: 60ch; }
-.tabs { display: flex; gap: 0.25rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .tabs button { border-color: transparent; background: transparent; }
 .tabs button[aria-pressed="true"] { background: #dce9e4; font-weight: 600; }
 
@@ -156,3 +158,38 @@ tfoot th, tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-w
 .pay { max-width: 34rem; margin: clamp(1rem, 8vh, 5rem) auto; padding: clamp(1.2rem, 5vw, 2.5rem); display: grid; gap: 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 @media (max-width: 600px) { .pay { margin: 0; min-height: 100vh; align-content: start; border: 0; border-radius: 0; } }
 tbody + tbody tr:first-child td { border-top: 1px solid var(--line); }
+
+a.button { display: inline-block; padding: 0.45rem 0.85rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: inherit; text-decoration: none; white-space: nowrap; }
+a.button:hover { border-color: var(--accent); }
+.stack.wide { gap: 1.4rem; min-width: 0; }
+.stack.wide > * { min-width: 0; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1.4rem; }
+.chart { grid-template-columns: minmax(0, 1fr); margin: 0; min-width: 0; padding: 1.1rem 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 0.8rem; align-content: space-between; }
+.chart figcaption { display: grid; gap: 0.25rem; }
+.chart figcaption p { font-size: 0.92rem; }
+.plot { position: relative; touch-action: pan-y; border-radius: 4px; }
+.plot svg { display: block; }
+.plot text { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.plot text.value { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.plot .grid { stroke: #e6ecea; }
+.plot .zero { stroke: #9fb3ae; }
+.plot .crosshair { stroke: #9fb3ae; }
+.plot .line { fill: none; stroke: var(--up); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.plot .wash { fill: var(--up); opacity: 0.1; }
+.plot .dot { fill: var(--up); stroke: var(--surface); stroke-width: 2; }
+.plot .up { fill: var(--up); }
+.plot .down { fill: var(--down); }
+i.up, i.down { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; background: var(--up); }
+i.down { background: var(--down); }
+.legend { display: flex; gap: 1.1rem; }
+.readout { position: absolute; top: 0; padding: 0.5rem 0.7rem; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 4px 14px #0d3b3a26; font-size: 0.88rem; white-space: nowrap; pointer-events: none; }
+.readout p:first-child { color: var(--muted); }
+.bars { display: grid; gap: 0.7rem; }
+.bars li { display: grid; grid-template-columns: minmax(8rem, 15rem) 1fr; gap: 0.3rem 1rem; align-items: center; }
+.bars .track { display: flex; align-items: center; gap: 0.6rem; padding-right: 7rem; }
+.bars .track i { height: 1.1rem; border-radius: 0 4px 4px 0; flex-shrink: 0; min-width: 2px; }
+.bars .track strong { margin-right: -7rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .bars li { grid-template-columns: 1fr; } }
+code, .code { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 0.9rem; }
+.code { margin: 0; padding: 0.8rem 1rem; background: #e6ebe9; border-radius: 7px; white-space: pre-wrap; overflow-wrap: anywhere; }
+td select { width: auto; padding-block: 0.25rem; }

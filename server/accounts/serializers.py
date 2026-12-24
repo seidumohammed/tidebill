@@ -7,6 +7,15 @@ from workspaces.models import Membership
 from .models import User
 
 
+def check_password(email, *, name, password):
+    try:
+        validate_password(password, User(email=email, name=name))
+    except DjangoValidationError as error:
+        raise serializers.ValidationError(
+            {"password": error.messages}
+        ) from error
+
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -44,12 +53,13 @@ class RegisterSerializer(serializers.Serializer):
     def validate_email(self, value):
         value = value.lower()
         if User.objects.filter(email=value).exists():
-            raise serializers.ValidationError("An account with this email already exists.")
+            raise serializers.ValidationError(
+                "An account with this email already exists."
+            )
         return value
 
     def validate(self, data):
-        try:
-            validate_password(data["password"], User(email=data["email"], name=data["name"]))
-        except DjangoValidationError as error:
-            raise serializers.ValidationError({"password": error.messages}) from error
+        check_password(
+            data["email"], name=data["name"], password=data["password"]
+        )
         return data

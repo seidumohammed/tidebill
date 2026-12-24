@@ -13,3 +13,15 @@ export function parseMoney(text: string): number | null {
   const amount = Number(match[1]!.replaceAll(",", "") + (match[2] ?? "").padEnd(2, "0"));
   return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
 }
+
+/** For chart axes: "$1.5K". */
+export function formatShortMoney(amountMinor: number, currency: string): string {
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+    notation: "compact",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  }).format(amountMinor / 100);
+}

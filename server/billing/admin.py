@@ -23,7 +23,14 @@ class CustomerAdmin(admin.ModelAdmin):
 
 @admin.register(Plan)
 class PlanAdmin(admin.ModelAdmin):
-    list_display = ["name", "amount_minor", "currency", "interval", "workspace", "archived_at"]
+    list_display = [
+        "name",
+        "amount_minor",
+        "currency",
+        "interval",
+        "workspace",
+        "archived_at",
+    ]
     list_select_related = ["workspace"]
 
     def get_readonly_fields(self, request, obj=None):
@@ -31,7 +38,10 @@ class PlanAdmin(admin.ModelAdmin):
 
 
 class ReadOnly:
-    """Billing records change only through billing.services, which locks and logs."""
+    """Show billing records without letting anyone edit them.
+
+    They change only through billing.services, which locks and logs.
+    """
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -45,7 +55,13 @@ class ReadOnly:
 
 @admin.register(Subscription)
 class SubscriptionAdmin(ReadOnly, admin.ModelAdmin):
-    list_display = ["customer", "plan", "status", "current_period_end", "workspace"]
+    list_display = [
+        "customer",
+        "plan",
+        "status",
+        "current_period_end",
+        "workspace",
+    ]
     list_filter = ["status"]
     list_select_related = ["customer", "plan", "workspace"]
 
@@ -56,7 +72,14 @@ class InvoiceLineInline(ReadOnly, admin.TabularInline):
 
 @admin.register(Invoice)
 class InvoiceAdmin(ReadOnly, admin.ModelAdmin):
-    list_display = ["label", "customer_name", "total_minor", "currency", "status", "workspace"]
+    list_display = [
+        "label",
+        "customer_name",
+        "total_minor",
+        "currency",
+        "status",
+        "workspace",
+    ]
     list_filter = ["status"]
     list_select_related = ["workspace"]
     inlines = [InvoiceLineInline]
@@ -64,7 +87,15 @@ class InvoiceAdmin(ReadOnly, admin.ModelAdmin):
 
 @admin.register(Email)
 class EmailAdmin(ReadOnly, admin.ModelAdmin):
-    list_display = ["to", "kind", "invoice", "status", "attempts", "last_error", "created_at"]
+    list_display = [
+        "to",
+        "kind",
+        "invoice",
+        "status",
+        "attempts",
+        "last_error",
+        "created_at",
+    ]
     list_filter = ["status", "kind"]
     list_select_related = ["invoice"]
 
@@ -75,7 +106,15 @@ class RefundInline(ReadOnly, admin.TabularInline):
 
 @admin.register(Payment)
 class PaymentAdmin(ReadOnly, admin.ModelAdmin):
-    list_display = ["reference", "invoice", "method", "status", "amount_minor", "currency", "created_at"]
+    list_display = [
+        "reference",
+        "invoice",
+        "method",
+        "status",
+        "amount_minor",
+        "currency",
+        "created_at",
+    ]
     list_filter = ["status", "method"]
     list_select_related = ["invoice"]
     search_fields = ["reference"]

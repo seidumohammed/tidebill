@@ -4,15 +4,18 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('workspaces', '0002_invoice_numbers_and_actor_name'),
+        ("workspaces", "0002_invoice_numbers_and_actor_name"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='workspace',
-            name='is_demo',
-            field=models.BooleanField(default=False, editable=False, help_text='Never sends real email.'),
+            model_name="workspace",
+            name="is_demo",
+            field=models.BooleanField(
+                default=False,
+                editable=False,
+                help_text="Never sends real email.",
+            ),
         ),
     ]

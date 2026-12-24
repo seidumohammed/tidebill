@@ -17,11 +17,15 @@ class UserManager(BaseUserManager):
         return self._create(email, password, **extra)
 
     def create_superuser(self, email, password=None, **extra):
-        return self._create(email, password, **(extra | {"is_staff": True, "is_superuser": True}))
+        return self._create(
+            email,
+            password,
+            **(extra | {"is_staff": True, "is_superuser": True}),
+        )
 
 
 class User(AbstractUser):
-    """People sign in with an email address, always stored in lower case."""
+    """People sign in with an email address, stored in lower case."""
 
     username = None
     first_name = None

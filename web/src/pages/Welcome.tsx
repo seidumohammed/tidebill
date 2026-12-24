@@ -5,9 +5,9 @@ import { client, unwrap } from "../api";
 import { useSession, useSetSession } from "../session";
 import { ErrorNote, Field, fieldErrors } from "../ui";
 
-const values = (form: HTMLFormElement) => Object.fromEntries(new FormData(form)) as Record<string, string>;
+export const values = (form: HTMLFormElement) => Object.fromEntries(new FormData(form)) as Record<string, string>;
 
-function Welcome({ title, children }: { title: string; children: ReactNode }) {
+export function Welcome({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="welcome">
       <section>

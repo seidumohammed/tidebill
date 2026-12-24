@@ -23,5 +23,5 @@ export function useSetSession() {
 
 export function useWorkspace() {
   const workspace = useOutletContext<Workspace>();
-  return { ...workspace, canEdit: workspace.role !== "viewer" };
+  return { ...workspace, canEdit: workspace.role !== "viewer", isOwner: workspace.role === "owner" };
 }
