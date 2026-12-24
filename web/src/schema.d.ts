@@ -13,7 +13,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description One-click entry to the demo workspace, with an account that can only look. */
+        /**
+         * @description Enter the demo workspace with one click.
+         *
+         *     The account can only look.
+         */
         post: operations["auth_demo_create"];
         delete?: never;
         options?: never;
@@ -96,7 +100,12 @@ export interface paths {
         /** @description The page behind the link in an invitation email. */
         get: operations["invitations_retrieve"];
         put?: never;
-        /** @description Join the workspace. Works while registration is closed, because an owner chose this person. */
+        /**
+         * @description Join the workspace.
+         *
+         *     Works while registration is closed, because an owner chose this
+         *     person.
+         */
         post: operations["invitations_create"];
         delete?: never;
         options?: never;
@@ -111,7 +120,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description No cookies are read here, so there is no session for another site to misuse. */
+        /**
+         * @description A page that customers open without an account.
+         *
+         *     No cookies are read here, so there is no session for another site to
+         *     misuse.
+         */
         get: operations["pay_retrieve"];
         put?: never;
         post?: never;
@@ -130,7 +144,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The customer is back from Paystack. Ask Paystack, not the browser, whether they paid. */
+        /**
+         * @description The customer is back from Paystack.
+         *
+         *     Ask Paystack, not the browser, whether they paid.
+         */
         post: operations["pay_check_create"];
         delete?: never;
         options?: never;
@@ -147,7 +165,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description No cookies are read here, so there is no session for another site to misuse. */
+        /**
+         * @description A page that customers open without an account.
+         *
+         *     No cookies are read here, so there is no session for another site to
+         *     misuse.
+         */
         post: operations["pay_checkout_create"];
         delete?: never;
         options?: never;
@@ -162,7 +185,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        /**
+         * @description For owners signed in to the site.
+         *
+         *     API keys are not accepted at all.
+         */
         get: operations["workspaces_api_keys_list"];
         put?: never;
         /** @description The key is in this answer only. It cannot be shown again. */
@@ -182,7 +209,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        /**
+         * @description For owners signed in to the site.
+         *
+         *     API keys are not accepted at all.
+         */
         post: operations["workspaces_api_keys_revoke_create"];
         delete?: never;
         options?: never;
@@ -197,10 +228,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         get: operations["workspaces_customers_list"];
         put?: never;
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         post: operations["workspaces_customers_create"];
         delete?: never;
         options?: never;
@@ -215,14 +254,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         get: operations["workspaces_customers_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         patch: operations["workspaces_customers_partial_update"];
         trace?: never;
     };
@@ -235,7 +282,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         post: operations["workspaces_customers_archive_create"];
         delete?: never;
         options?: never;
@@ -252,7 +303,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         post: operations["workspaces_customers_restore_create"];
         delete?: never;
         options?: never;
@@ -288,7 +343,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        /**
+         * @description For owners signed in to the site.
+         *
+         *     API keys are not accepted at all.
+         */
         delete: operations["workspaces_invitations_destroy"];
         options?: never;
         head?: never;
@@ -302,7 +361,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Invoices are created by billing and cannot be edited, only marked paid or voided. */
+        /**
+         * @description Show invoices, and mark them paid or voided.
+         *
+         *     Billing creates them, and nobody can edit them.
+         */
         get: operations["workspaces_invoices_list"];
         put?: never;
         post?: never;
@@ -319,7 +382,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Invoices are created by billing and cannot be edited, only marked paid or voided. */
+        /**
+         * @description Show invoices, and mark them paid or voided.
+         *
+         *     Billing creates them, and nobody can edit them.
+         */
         get: operations["workspaces_invoices_retrieve"];
         put?: never;
         post?: never;
@@ -338,7 +405,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Invoices are created by billing and cannot be edited, only marked paid or voided. */
+        /**
+         * @description Show invoices, and mark them paid or voided.
+         *
+         *     Billing creates them, and nobody can edit them.
+         */
         post: operations["workspaces_invoices_mark_paid_create"];
         delete?: never;
         options?: never;
@@ -353,7 +424,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Invoices are created by billing and cannot be edited, only marked paid or voided. */
+        /**
+         * @description Show invoices, and mark them paid or voided.
+         *
+         *     Billing creates them, and nobody can edit them.
+         */
         get: operations["workspaces_invoices_pdf_retrieve"];
         put?: never;
         post?: never;
@@ -406,7 +481,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Invoices are created by billing and cannot be edited, only marked paid or voided. */
+        /**
+         * @description Show invoices, and mark them paid or voided.
+         *
+         *     Billing creates them, and nobody can edit them.
+         */
         post: operations["workspaces_invoices_void_create"];
         delete?: never;
         options?: never;
@@ -489,11 +568,19 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        /**
+         * @description For owners signed in to the site.
+         *
+         *     API keys are not accepted at all.
+         */
         delete: operations["workspaces_members_destroy"];
         options?: never;
         head?: never;
-        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        /**
+         * @description For owners signed in to the site.
+         *
+         *     API keys are not accepted at all.
+         */
         patch: operations["workspaces_members_partial_update"];
         trace?: never;
     };
@@ -520,10 +607,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         get: operations["workspaces_plans_list"];
         put?: never;
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         post: operations["workspaces_plans_create"];
         delete?: never;
         options?: never;
@@ -538,14 +633,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         get: operations["workspaces_plans_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         patch: operations["workspaces_plans_partial_update"];
         trace?: never;
     };
@@ -558,7 +661,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         post: operations["workspaces_plans_archive_create"];
         delete?: never;
         options?: never;
@@ -575,7 +682,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
+        /**
+         * @description List, create, read, change, archive and restore.
+         *
+         *     There is deliberately no delete.
+         */
         post: operations["workspaces_plans_restore_create"];
         delete?: never;
         options?: never;
@@ -624,10 +735,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Turns a broken billing rule into a 409 response that the interface can show. */
+        /**
+         * @description Turn a broken billing rule into a 409 response.
+         *
+         *     The interface can then show the reason.
+         */
         get: operations["workspaces_subscriptions_list"];
         put?: never;
-        /** @description Turns a broken billing rule into a 409 response that the interface can show. */
+        /**
+         * @description Turn a broken billing rule into a 409 response.
+         *
+         *     The interface can then show the reason.
+         */
         post: operations["workspaces_subscriptions_create"];
         delete?: never;
         options?: never;
@@ -642,7 +761,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Turns a broken billing rule into a 409 response that the interface can show. */
+        /**
+         * @description Turn a broken billing rule into a 409 response.
+         *
+         *     The interface can then show the reason.
+         */
         get: operations["workspaces_subscriptions_retrieve"];
         put?: never;
         post?: never;
@@ -661,7 +784,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Turns a broken billing rule into a 409 response that the interface can show. */
+        /**
+         * @description Turn a broken billing rule into a 409 response.
+         *
+         *     The interface can then show the reason.
+         */
         post: operations["workspaces_subscriptions_cancel_create"];
         delete?: never;
         options?: never;
@@ -678,7 +805,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Turns a broken billing rule into a 409 response that the interface can show. */
+        /**
+         * @description Turn a broken billing rule into a 409 response.
+         *
+         *     The interface can then show the reason.
+         */
         post: operations["workspaces_subscriptions_change_plan_create"];
         delete?: never;
         options?: never;
@@ -695,7 +826,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Turns a broken billing rule into a 409 response that the interface can show. */
+        /**
+         * @description Turn a broken billing rule into a 409 response.
+         *
+         *     The interface can then show the reason.
+         */
         post: operations["workspaces_subscriptions_resume_create"];
         delete?: never;
         options?: never;
@@ -879,7 +1014,11 @@ export interface components {
             emails: components["schemas"]["Email"][];
             payments: components["schemas"]["Payment"][];
             readonly refunded_minor: number;
-            /** @description The link to share with the customer, or nothing if the invoice cannot be paid online. */
+            /**
+             * @description Return the payment link to share with the customer.
+             *
+             *     It is empty if the invoice cannot be paid online.
+             */
             readonly pay_url: string | null;
         };
         InvoiceLine: {
@@ -1150,7 +1289,11 @@ export interface components {
             readonly is_extra: boolean;
             /** Format: date-time */
             readonly paid_at: string | null;
-            /** @description Adds up refunds already loaded, so a list of invoices needs no extra queries. */
+            /**
+             * @description Add up refunds that are already loaded.
+             *
+             *     A list of invoices then needs no extra queries.
+             */
             readonly refundable_minor: number;
             refunds: components["schemas"]["Refund"][];
         };
