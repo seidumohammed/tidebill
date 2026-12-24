@@ -21,6 +21,7 @@ services:
       - key: ADMIN_ENABLED
         value: "false"
       # Online payment stays off until PAYSTACK_SECRET_KEY is added by hand. See docs/go-live.md.
+      # Crash reports stay off until SENTRY_DSN is added by hand. See docs/go-live.md.
       - key: BEHIND_PROXY
         value: "true"
       - key: SECURE_SSL_REDIRECT

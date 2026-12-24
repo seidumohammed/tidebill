@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "./api";
 
 export const fieldErrors = (error: unknown) => (error instanceof ApiError ? error.fields : {});
@@ -57,6 +57,20 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       </header>
       {children}
     </dialog>
+  );
+}
+
+export function CopyButton({ text, label }: { text: string; label: string }) {
+  const [state, setState] = useState<"" | "Copied" | "Could not copy">("");
+  const copy = () =>
+    navigator.clipboard.writeText(text).then(
+      () => setState("Copied"),
+      () => setState("Could not copy"),
+    );
+  return (
+    <button type="button" onClick={copy} aria-live="polite">
+      {state || label}
+    </button>
   );
 }
 

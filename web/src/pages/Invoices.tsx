@@ -40,6 +40,15 @@ export function Invoices() {
     <>
       <header className="page">
         <h1>Invoices</h1>
+        {rows.length > 0 && (
+          <a
+            className="button"
+            href={`/api/workspaces/${slug}/invoices/export/?${new URLSearchParams({ status, search })}`}
+            download
+          >
+            Download CSV
+          </a>
+        )}
       </header>
       <div className="toolbar">
         <input
@@ -110,6 +119,7 @@ const EMAIL_KIND: Record<InvoiceEmail["kind"], string> = {
   reminder_7: "Second reminder",
   reminder_14: "Final reminder",
   copy: "Copy",
+  invitation: "Invitation",
 };
 
 function emailStatus(email: InvoiceEmail) {

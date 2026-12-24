@@ -1,9 +1,14 @@
-"""Double-entry ledger: every movement of money is written twice, and the two sides always cancel out.
+"""Double-entry ledger:
 
-Debits are positive and credits are negative, so each entry adds up to zero. The database refuses an entry
-that does not, and refuses to change or delete one. Mistakes are corrected with a new entry.
+every movement of money is written twice, and the two sides always
+cancel out.
 
-Revenue is counted when the invoice is issued. Spreading a yearly payment over twelve months is not done.
+Debits are positive and credits are negative, so each entry adds up to
+zero. The database refuses an entry that does not, and refuses to change
+or delete one. Mistakes are corrected with a new entry.
+
+Revenue is counted when the invoice is issued. Spreading a yearly
+payment over twelve months is not done.
 """
 
 from django.db.models import Sum
@@ -13,7 +18,7 @@ from .models import Account, Invoice, LedgerEntry, LedgerPosting
 
 
 def _post(kind, source, *, invoice, on, lines):
-    """`source` is unique, so the same event can never be written twice."""
+    """`source` is unique, so an event can never be written twice."""
     entry = LedgerEntry.objects.create(
         workspace=invoice.workspace,
         invoice=invoice,
@@ -31,35 +36,83 @@ def _post(kind, source, *, invoice, on, lines):
 
 
 def invoice_issued(invoice):
-    lines = [(Account.RECEIVABLE, invoice.total_minor), (Account.REVENUE, -invoice.total_minor)]
-    _post("invoice_issued", f"issued:{invoice.pk}", invoice=invoice, on=invoice.issued_on, lines=lines)
+    lines = [
+        (Account.RECEIVABLE, invoice.total_minor),
+        (Account.REVENUE, -invoice.total_minor),
+    ]
+    _post(
+        "invoice_issued",
+        f"issued:{invoice.pk}",
+        invoice=invoice,
+        on=invoice.issued_on,
+        lines=lines,
+    )
 
 
 def invoice_voided(invoice):
-    lines = [(Account.REVENUE, invoice.total_minor), (Account.RECEIVABLE, -invoice.total_minor)]
-    _post("invoice_voided", f"voided:{invoice.pk}", invoice=invoice, on=None, lines=lines)
+    lines = [
+        (Account.REVENUE, invoice.total_minor),
+        (Account.RECEIVABLE, -invoice.total_minor),
+    ]
+    _post(
+        "invoice_voided",
+        f"voided:{invoice.pk}",
+        invoice=invoice,
+        on=None,
+        lines=lines,
+    )
 
 
 def payment_received(payment):
-    """An extra payment settles no invoice, so it is owed back to the customer."""
+    """Record money received.
+
+    An extra payment settles no invoice, so it is owed back to the
+    customer.
+    """
     amount, fee = payment.amount_minor, payment.fee_minor
-    asset = Account.PAYSTACK if payment.method == payment.Method.PAYSTACK else Account.OUTSIDE
-    settles = Account.CUSTOMER_CREDIT if payment.is_extra else Account.RECEIVABLE
+    asset = (
+        Account.PAYSTACK
+        if payment.method == payment.Method.PAYSTACK
+        else Account.OUTSIDE
+    )
+    settles = (
+        Account.CUSTOMER_CREDIT if payment.is_extra else Account.RECEIVABLE
+    )
     lines = [(asset, amount - fee), (Account.FEES, fee), (settles, -amount)]
     on = timezone.localdate(payment.paid_at)
-    _post("payment_received", f"payment:{payment.pk}", invoice=payment.invoice, on=on, lines=lines)
+    _post(
+        "payment_received",
+        f"payment:{payment.pk}",
+        invoice=payment.invoice,
+        on=on,
+        lines=lines,
+    )
 
 
 def payment_refunded(refund):
     payment = refund.payment
-    given_back = Account.CUSTOMER_CREDIT if payment.is_extra else Account.REFUNDS
-    lines = [(given_back, refund.amount_minor), (Account.PAYSTACK, -refund.amount_minor)]
+    given_back = (
+        Account.CUSTOMER_CREDIT if payment.is_extra else Account.REFUNDS
+    )
+    lines = [
+        (given_back, refund.amount_minor),
+        (Account.PAYSTACK, -refund.amount_minor),
+    ]
     on = timezone.localdate(refund.finished_at)
-    _post("payment_refunded", f"refund:{refund.pk}", invoice=payment.invoice, on=on, lines=lines)
+    _post(
+        "payment_refunded",
+        f"refund:{refund.pk}",
+        invoice=payment.invoice,
+        on=on,
+        lines=lines,
+    )
 
 
 def balances(workspace):
-    """The balance of each account in each currency. Currencies are never added together."""
+    """The balance of each account in each currency.
+
+    Currencies are never added together.
+    """
     return (
         LedgerPosting.objects.filter(entry__workspace=workspace)
         .values("entry__currency", "account")
@@ -69,7 +122,10 @@ def balances(workspace):
 
 
 def problems(workspace):
-    """Compare the ledger with the invoices, which are written separately. Returns what does not match."""
+    """Return every difference between the ledger and the invoices.
+
+    The two are written separately.
+    """
     owed = dict(
         workspace.invoices.filter(status=Invoice.Status.OPEN)
         .order_by()
@@ -84,10 +140,12 @@ def problems(workspace):
             receivable[currency] = row["balance_minor"]
     for currency in sorted({*owed, *totals}):
         if totals.get(currency, 0):
-            found.append(f"{currency}: debits and credits differ by {totals[currency]}")
+            found.append(
+                f"{currency}: debits and credits differ by {totals[currency]}"
+            )
         if receivable.get(currency, 0) != owed.get(currency, 0):
             found.append(
-                f"{currency}: open invoices add up to {owed.get(currency, 0)}, "
-                f"but the ledger says {receivable.get(currency, 0)}"
+                f"{currency}: open invoices add up to {owed.get(currency, 0)},"
+                f" but the ledger says {receivable.get(currency, 0)}"
             )
     return found

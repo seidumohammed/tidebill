@@ -1,0 +1,6 @@
+# The same rules as the server. These helpers run on your own computer and
+# start programs with fixed commands.
+extend = "../server/pyproject.toml"
+
+[lint]
+extend-ignore = ["S105", "S310", "S603"]

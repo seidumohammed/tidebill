@@ -8,3 +8,4 @@ gunicorn==27.0.1
 celery[redis]==5.7.0
 reportlab==5.2.0
 httpx==0.29.0
+sentry-sdk==3.1.0

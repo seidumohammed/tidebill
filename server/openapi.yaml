@@ -6,8 +6,10 @@ paths:
   /api/auth/demo/:
     post:
       operationId: auth_demo_create
-      description: One-click entry to the demo workspace, with an account that can
-        only look.
+      description: |-
+        Enter the demo workspace with one click.
+
+        The account can only look.
       tags:
       - auth
       security:
@@ -88,11 +90,66 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/invitations/{token}/:
+    get:
+      operationId: invitations_retrieve
+      description: The page behind the link in an invitation email.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - invitations
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenInvitation'
+          description: ''
+    post:
+      operationId: invitations_create
+      description: |-
+        Join the workspace.
+
+        Works while registration is closed, because an owner chose this
+        person.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - invitations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
   /api/pay/{token}/:
     get:
       operationId: pay_retrieve
-      description: No cookies are read here, so there is no session for another site
-        to misuse.
+      description: |-
+        A page that customers open without an account.
+
+        No cookies are read here, so there is no session for another site to
+        misuse.
       parameters:
       - in: path
         name: token
@@ -113,8 +170,10 @@ paths:
   /api/pay/{token}/check/:
     post:
       operationId: pay_check_create
-      description: The customer is back from Paystack. Ask Paystack, not the browser,
-        whether they paid.
+      description: |-
+        The customer is back from Paystack.
+
+        Ask Paystack, not the browser, whether they paid.
       parameters:
       - in: path
         name: token
@@ -135,8 +194,11 @@ paths:
   /api/pay/{token}/checkout/:
     post:
       operationId: pay_checkout_create
-      description: No cookies are read here, so there is no session for another site
-        to misuse.
+      description: |-
+        A page that customers open without an account.
+
+        No cookies are read here, so there is no session for another site to
+        misuse.
       parameters:
       - in: path
         name: token
@@ -154,11 +216,104 @@ paths:
               schema:
                 $ref: '#/components/schemas/Checkout'
           description: ''
+  /api/workspaces/{workspace_slug}/api-keys/:
+    get:
+      operationId: workspaces_api_keys_list
+      description: |-
+        For owners signed in to the site.
+
+        API keys are not accepted at all.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedApiKeyList'
+          description: ''
+    post:
+      operationId: workspaces_api_keys_create
+      description: The key is in this answer only. It cannot be shown again.
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewApiKey'
+          description: ''
+  /api/workspaces/{workspace_slug}/api-keys/{id}/revoke/:
+    post:
+      operationId: workspaces_api_keys_revoke_create
+      description: |-
+        For owners signed in to the site.
+
+        API keys are not accepted at all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+          description: ''
   /api/workspaces/{workspace_slug}/customers/:
     get:
       operationId: workspaces_customers_list
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - name: page
         required: false
@@ -195,6 +350,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -205,8 +361,10 @@ paths:
           description: ''
     post:
       operationId: workspaces_customers_create
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: workspace_slug
@@ -222,6 +380,7 @@ paths:
               $ref: '#/components/schemas/CustomerRequest'
         required: true
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '201':
@@ -233,8 +392,10 @@ paths:
   /api/workspaces/{workspace_slug}/customers/{id}/:
     get:
       operationId: workspaces_customers_retrieve
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: id
@@ -251,6 +412,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -261,8 +423,10 @@ paths:
           description: ''
     patch:
       operationId: workspaces_customers_partial_update
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: id
@@ -284,6 +448,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedCustomerRequest'
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -295,8 +460,10 @@ paths:
   /api/workspaces/{workspace_slug}/customers/{id}/archive/:
     post:
       operationId: workspaces_customers_archive_create
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: id
@@ -313,6 +480,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -324,8 +492,10 @@ paths:
   /api/workspaces/{workspace_slug}/customers/{id}/restore/:
     post:
       operationId: workspaces_customers_restore_create
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: id
@@ -342,6 +512,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -350,11 +521,97 @@ paths:
               schema:
                 $ref: '#/components/schemas/Customer'
           description: ''
+  /api/workspaces/{workspace_slug}/invitations/:
+    get:
+      operationId: workspaces_invitations_list
+      description: Invitations that can still be accepted.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvitationList'
+          description: ''
+    post:
+      operationId: workspaces_invitations_create
+      description: Invitations that can still be accepted.
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+          description: ''
+  /api/workspaces/{workspace_slug}/invitations/{id}/:
+    delete:
+      operationId: workspaces_invitations_destroy
+      description: |-
+        For owners signed in to the site.
+
+        API keys are not accepted at all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/workspaces/{workspace_slug}/invoices/:
     get:
       operationId: workspaces_invoices_list
-      description: Invoices are created by billing and cannot be edited, only marked
-        paid or voided.
+      description: |-
+        Show invoices, and mark them paid or voided.
+
+        Billing creates them, and nobody can edit them.
       parameters:
       - name: page
         required: false
@@ -392,6 +649,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -403,8 +661,10 @@ paths:
   /api/workspaces/{workspace_slug}/invoices/{id}/:
     get:
       operationId: workspaces_invoices_retrieve
-      description: Invoices are created by billing and cannot be edited, only marked
-        paid or voided.
+      description: |-
+        Show invoices, and mark them paid or voided.
+
+        Billing creates them, and nobody can edit them.
       parameters:
       - in: path
         name: id
@@ -421,6 +681,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -432,8 +693,10 @@ paths:
   /api/workspaces/{workspace_slug}/invoices/{id}/mark-paid/:
     post:
       operationId: workspaces_invoices_mark_paid_create
-      description: Invoices are created by billing and cannot be edited, only marked
-        paid or voided.
+      description: |-
+        Show invoices, and mark them paid or voided.
+
+        Billing creates them, and nobody can edit them.
       parameters:
       - in: path
         name: id
@@ -450,6 +713,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -461,8 +725,10 @@ paths:
   /api/workspaces/{workspace_slug}/invoices/{id}/pdf/:
     get:
       operationId: workspaces_invoices_pdf_retrieve
-      description: Invoices are created by billing and cannot be edited, only marked
-        paid or voided.
+      description: |-
+        Show invoices, and mark them paid or voided.
+
+        Billing creates them, and nobody can edit them.
       parameters:
       - in: path
         name: id
@@ -479,6 +745,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -514,6 +781,7 @@ paths:
               $ref: '#/components/schemas/RequestRefundRequest'
         required: true
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -542,6 +810,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -553,8 +822,10 @@ paths:
   /api/workspaces/{workspace_slug}/invoices/{id}/void/:
     post:
       operationId: workspaces_invoices_void_create
-      description: Invoices are created by billing and cannot be edited, only marked
-        paid or voided.
+      description: |-
+        Show invoices, and mark them paid or voided.
+
+        Billing creates them, and nobody can edit them.
       parameters:
       - in: path
         name: id
@@ -571,6 +842,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -578,6 +850,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/workspaces/{workspace_slug}/invoices/export/:
+    get:
+      operationId: workspaces_invoices_export_retrieve
+      description: The invoices the same filters would list, as a CSV file.
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - apiKey: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
           description: ''
   /api/workspaces/{workspace_slug}/ledger/:
     get:
@@ -603,6 +897,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -623,6 +918,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -657,6 +953,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -665,6 +962,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedMemberList'
           description: ''
+  /api/workspaces/{workspace_slug}/members/{id}/:
+    patch:
+      operationId: workspaces_members_partial_update
+      description: |-
+        For owners signed in to the site.
+
+        API keys are not accepted at all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedChangeRoleRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
+    delete:
+      operationId: workspaces_members_destroy
+      description: |-
+        For owners signed in to the site.
+
+        API keys are not accepted at all.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/workspaces/{workspace_slug}/overview/:
     get:
       operationId: workspaces_overview_retrieve
@@ -677,6 +1032,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -688,8 +1044,10 @@ paths:
   /api/workspaces/{workspace_slug}/plans/:
     get:
       operationId: workspaces_plans_list
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - name: page
         required: false
@@ -726,6 +1084,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -736,8 +1095,10 @@ paths:
           description: ''
     post:
       operationId: workspaces_plans_create
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: workspace_slug
@@ -753,6 +1114,7 @@ paths:
               $ref: '#/components/schemas/PlanRequest'
         required: true
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '201':
@@ -764,8 +1126,10 @@ paths:
   /api/workspaces/{workspace_slug}/plans/{id}/:
     get:
       operationId: workspaces_plans_retrieve
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: id
@@ -782,6 +1146,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -792,8 +1157,10 @@ paths:
           description: ''
     patch:
       operationId: workspaces_plans_partial_update
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: id
@@ -815,6 +1182,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedPlanRequest'
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -826,8 +1194,10 @@ paths:
   /api/workspaces/{workspace_slug}/plans/{id}/archive/:
     post:
       operationId: workspaces_plans_archive_create
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: id
@@ -844,6 +1214,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -855,8 +1226,10 @@ paths:
   /api/workspaces/{workspace_slug}/plans/{id}/restore/:
     post:
       operationId: workspaces_plans_restore_create
-      description: List, create, read, change, archive and restore. There is deliberately
-        no delete.
+      description: |-
+        List, create, read, change, archive and restore.
+
+        There is deliberately no delete.
       parameters:
       - in: path
         name: id
@@ -873,6 +1246,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -881,11 +1255,75 @@ paths:
               schema:
                 $ref: '#/components/schemas/Plan'
           description: ''
+  /api/workspaces/{workspace_slug}/revenue/:
+    get:
+      operationId: workspaces_revenue_retrieve
+      description: Recurring revenue for each month, and for each plan today.
+      parameters:
+      - in: query
+        name: months
+        schema:
+          type: integer
+          enum:
+          - 12
+          - 24
+          - 6
+          default: 12
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - apiKey: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Revenue'
+          description: ''
+  /api/workspaces/{workspace_slug}/revenue/export/:
+    get:
+      operationId: workspaces_revenue_export_retrieve
+      description: The monthly figures as a CSV file.
+      parameters:
+      - in: query
+        name: months
+        schema:
+          type: integer
+          enum:
+          - 12
+          - 24
+          - 6
+          default: 12
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - apiKey: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: ''
   /api/workspaces/{workspace_slug}/subscriptions/:
     get:
       operationId: workspaces_subscriptions_list
-      description: Turns a broken billing rule into a 409 response that the interface
-        can show.
+      description: |-
+        Turn a broken billing rule into a 409 response.
+
+        The interface can then show the reason.
       parameters:
       - name: page
         required: false
@@ -922,6 +1360,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -932,8 +1371,10 @@ paths:
           description: ''
     post:
       operationId: workspaces_subscriptions_create
-      description: Turns a broken billing rule into a 409 response that the interface
-        can show.
+      description: |-
+        Turn a broken billing rule into a 409 response.
+
+        The interface can then show the reason.
       parameters:
       - in: path
         name: workspace_slug
@@ -949,6 +1390,7 @@ paths:
               $ref: '#/components/schemas/StartSubscriptionRequest'
         required: true
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '201':
@@ -960,8 +1402,10 @@ paths:
   /api/workspaces/{workspace_slug}/subscriptions/{id}/:
     get:
       operationId: workspaces_subscriptions_retrieve
-      description: Turns a broken billing rule into a 409 response that the interface
-        can show.
+      description: |-
+        Turn a broken billing rule into a 409 response.
+
+        The interface can then show the reason.
       parameters:
       - in: path
         name: id
@@ -978,6 +1422,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -989,8 +1434,10 @@ paths:
   /api/workspaces/{workspace_slug}/subscriptions/{id}/cancel/:
     post:
       operationId: workspaces_subscriptions_cancel_create
-      description: Turns a broken billing rule into a 409 response that the interface
-        can show.
+      description: |-
+        Turn a broken billing rule into a 409 response.
+
+        The interface can then show the reason.
       parameters:
       - in: path
         name: id
@@ -1012,6 +1459,7 @@ paths:
             schema:
               $ref: '#/components/schemas/CancelSubscriptionRequest'
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -1023,8 +1471,10 @@ paths:
   /api/workspaces/{workspace_slug}/subscriptions/{id}/change-plan/:
     post:
       operationId: workspaces_subscriptions_change_plan_create
-      description: Turns a broken billing rule into a 409 response that the interface
-        can show.
+      description: |-
+        Turn a broken billing rule into a 409 response.
+
+        The interface can then show the reason.
       parameters:
       - in: path
         name: id
@@ -1047,6 +1497,7 @@ paths:
               $ref: '#/components/schemas/ChangePlanRequest'
         required: true
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -1058,8 +1509,10 @@ paths:
   /api/workspaces/{workspace_slug}/subscriptions/{id}/resume/:
     post:
       operationId: workspaces_subscriptions_resume_create
-      description: Turns a broken billing rule into a 409 response that the interface
-        can show.
+      description: |-
+        Turn a broken billing rule into a 409 response.
+
+        The interface can then show the reason.
       parameters:
       - in: path
         name: id
@@ -1076,6 +1529,7 @@ paths:
       tags:
       - workspaces
       security:
+      - apiKey: []
       - cookieAuth: []
       responses:
         '200':
@@ -1086,6 +1540,18 @@ paths:
           description: ''
 components:
   schemas:
+    AcceptInvitationRequest:
+      type: object
+      description: Needed only when the invited person has no account yet.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
     AccountBalance:
       type: object
       properties:
@@ -1156,6 +1622,57 @@ components:
       - currency
       - invoices
       - total_minor
+    ApiKey:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 60
+        prefix:
+          type: string
+          readOnly: true
+          description: The start of the key, to tell keys apart.
+        can_write:
+          type: boolean
+        created_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_used_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - created_by_name
+      - id
+      - last_used_at
+      - name
+      - prefix
+      - revoked_at
+    ApiKeyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        can_write:
+          type: boolean
+      required:
+      - name
     CancelSubscriptionRequest:
       type: object
       properties:
@@ -1285,6 +1802,7 @@ components:
       - reminder_7
       - reminder_14
       - copy
+      - invitation
       type: string
       description: |-
         * `invoice` - Invoice
@@ -1292,6 +1810,7 @@ components:
         * `reminder_7` - Reminder, 7 days late
         * `reminder_14` - Reminder, 14 days late
         * `copy` - Copy
+        * `invitation` - Invitation
     EmailStatusEnum:
       enum:
       - queued
@@ -1314,6 +1833,54 @@ components:
       description: |-
         * `month` - Monthly
         * `year` - Yearly
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        invited_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        link:
+          type: string
+          readOnly: true
+          description: For passing on by hand if the email does not arrive.
+      required:
+      - created_at
+      - email
+      - expires_at
+      - id
+      - invited_by_name
+      - link
+      - role
+    InvitationRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - email
+      - role
     Invoice:
       type: object
       properties:
@@ -1370,8 +1937,10 @@ components:
         pay_url:
           type: string
           nullable: true
-          description: The link to share with the customer, or nothing if the invoice
-            cannot be paid online.
+          description: |-
+            Return the payment link to share with the customer.
+
+            It is empty if the invoice cannot be paid online.
           readOnly: true
       required:
       - currency
@@ -1527,6 +2096,72 @@ components:
       description: |-
         * `paystack` - Paystack
         * `manual` - Recorded by hand
+    NewApiKey:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 60
+        prefix:
+          type: string
+          readOnly: true
+          description: The start of the key, to tell keys apart.
+        can_write:
+          type: boolean
+        created_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_used_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        key:
+          type: string
+          readOnly: true
+          description: Shown once.
+      required:
+      - created_at
+      - created_by_name
+      - id
+      - key
+      - last_used_at
+      - name
+      - prefix
+      - revoked_at
+    OpenInvitation:
+      type: object
+      description: What the person holding the link sees.
+      properties:
+        workspace:
+          type: string
+        invited_by:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        has_account:
+          type: boolean
+      required:
+      - email
+      - has_account
+      - invited_by
+      - role
+      - workspace
     Overview:
       type: object
       properties:
@@ -1553,6 +2188,29 @@ components:
       - archived_customers
       - live_subscriptions
       - recent_activity
+    PaginatedApiKeyList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiKey'
     PaginatedCustomerList:
       type: object
       required:
@@ -1576,6 +2234,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Customer'
+    PaginatedInvitationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitation'
     PaginatedInvoiceList:
       type: object
       required:
@@ -1691,6 +2372,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Subscription'
+    PatchedChangeRoleRequest:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleEnum'
     PatchedCustomerRequest:
       type: object
       properties:
@@ -1816,8 +2502,10 @@ components:
           nullable: true
         refundable_minor:
           type: integer
-          description: Adds up refunds already loaded, so a list of invoices needs
-            no extra queries.
+          description: |-
+            Add up refunds that are already loaded.
+
+            A list of invoices then needs no extra queries.
           readOnly: true
         refunds:
           type: array
@@ -2010,6 +2698,102 @@ components:
       - payment
       - reason
       - request_id
+    Revenue:
+      type: object
+      properties:
+        as_of:
+          type: string
+          format: date
+        currencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevenueCurrency'
+      required:
+      - as_of
+      - currencies
+    RevenueCurrency:
+      type: object
+      properties:
+        currency:
+          type: string
+        months:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevenueMonth'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevenuePlan'
+      required:
+      - currency
+      - months
+      - plans
+    RevenueMonth:
+      type: object
+      properties:
+        month:
+          type: string
+          format: date
+        opening_minor:
+          type: integer
+        new_minor:
+          type: integer
+        returning_minor:
+          type: integer
+        increased_minor:
+          type: integer
+        decreased_minor:
+          type: integer
+          description: Zero or negative.
+        lost_minor:
+          type: integer
+          description: Zero or negative.
+        closing_minor:
+          type: integer
+        customers_opening:
+          type: integer
+        customers_gained:
+          type: integer
+        customers_lost:
+          type: integer
+        customers_closing:
+          type: integer
+        lost_percent:
+          type: number
+          format: double
+          nullable: true
+          description: Customers lost, of those at the start.
+        received_minor:
+          type: integer
+          description: Payments less refunds.
+      required:
+      - closing_minor
+      - customers_closing
+      - customers_gained
+      - customers_lost
+      - customers_opening
+      - decreased_minor
+      - increased_minor
+      - lost_minor
+      - lost_percent
+      - month
+      - new_minor
+      - opening_minor
+      - received_minor
+      - returning_minor
+    RevenuePlan:
+      type: object
+      properties:
+        plan:
+          type: string
+        customers:
+          type: integer
+        monthly_minor:
+          type: integer
+      required:
+      - customers
+      - monthly_minor
+      - plan
     RoleEnum:
       enum:
       - owner
@@ -2164,6 +2948,10 @@ components:
       - id
       - name
   securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: A key from the API keys page.
     cookieAuth:
       type: apiKey
       in: cookie

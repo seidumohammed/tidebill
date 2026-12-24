@@ -1,4 +1,7 @@
-"""Settings come from the environment. The defaults are the safe ones for a live server."""
+"""Settings come from the environment.
+
+The defaults are the safe ones for a live server.
+"""
 
 from pathlib import Path
 
@@ -6,6 +9,8 @@ import environ
 from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
+
+from .tracking import start_tracking
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -16,11 +21,14 @@ DEBUG = env.bool("DEBUG", default=False)
 SECRET_KEY = env("SECRET_KEY")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
-if render_host := env("RENDER_EXTERNAL_HOSTNAME", default=""):  # Set by Render itself.
+if render_host := env(
+    "RENDER_EXTERNAL_HOSTNAME", default=""
+):  # Set by Render itself.
     ALLOWED_HOSTS.append(render_host)
     CSRF_TRUSTED_ORIGINS.append(f"https://{render_host}")
 
-# Each of these opens something to the public, so each is off unless switched on.
+# Each of these opens something to the public, so each is off unless
+# switched on.
 DEMO_ENABLED = env.bool("DEMO_ENABLED", default=False)
 REGISTRATION_OPEN = env.bool("REGISTRATION_OPEN", default=False)
 ADMIN_ENABLED = env.bool("ADMIN_ENABLED", default=DEBUG)
@@ -68,23 +76,33 @@ TEMPLATES = [
 ]
 
 DATABASES = {"default": env.db("DATABASE_URL")}
-DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True  # Lets a pooled database address work too.
+DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = (
+    True  # Lets a pooled database address work too.
+)
 
-# Redis carries the background jobs and the rate limit counters. Without it the site still works: counters
-# stay in process memory, and "manage.py run_billing" does the jobs.
+# Redis carries the background jobs and the rate limit counters. Without
+# it the site still works: counters stay in process memory, and
+# "manage.py run_billing" does the jobs.
 REDIS_URL = env("REDIS_URL", default="")
 if REDIS_URL:
-    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+        }
+    }
 
 CELERY_BROKER_URL = REDIS_URL or "memory://"
 CELERY_TASK_IGNORE_RESULT = True  # The database holds the results.
-CELERY_TASK_ACKS_LATE = True  # If a worker dies, its task runs again. Every task is safe to repeat.
+# If a worker dies, its task runs again. Every task is safe to repeat.
+CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_TIME_LIMIT = 60 * 30
 CELERY_TIMEZONE = "UTC"
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-# Hourly, although billing is daily, so one missed run delays an invoice by an hour and not a day.
-# "expires" drops runs that waited too long, so a returning worker does not face a pile of old ones.
+# Hourly, although billing is daily, so one missed run delays an invoice
+# by an hour and not a day. "expires" drops runs that waited too long,
+# so a returning worker does not face a pile of old ones.
 CELERY_BEAT_SCHEDULE = {
     "renew": {
         "task": "billing.tasks.renew_subscriptions",
@@ -96,8 +114,16 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute=20),
         "options": {"expires": 3000},
     },
-    "send": {"task": "billing.tasks.send_emails", "schedule": 60, "options": {"expires": 50}},
-    "events": {"task": "billing.tasks.process_payment_events", "schedule": 60, "options": {"expires": 50}},
+    "send": {
+        "task": "billing.tasks.send_emails",
+        "schedule": 60,
+        "options": {"expires": 50},
+    },
+    "events": {
+        "task": "billing.tasks.process_payment_events",
+        "schedule": 60,
+        "options": {"expires": 50},
+    },
     "reconcile": {
         "task": "billing.tasks.reconcile_payments",
         "schedule": crontab(minute="*/10"),
@@ -105,24 +131,37 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
-# Where customers reach the site. Payment links in emails start with this.
+# Where customers reach the site. Payment links in emails start with
+# this.
 SITE_URL = env(
-    "SITE_URL", default=f"https://{render_host}" if render_host else "http://localhost:5670"
+    "SITE_URL",
+    default=(
+        f"https://{render_host}" if render_host else "http://localhost:5670"
+    ),
 ).rstrip("/")
 
-# Online payments are on when a test key is set. Live keys are refused: this is a demonstration project, and
-# taking real money for other businesses would need an account for each of them.
+# Online payments are on when a test key is set. Live keys are refused:
+# this is a demonstration project, and taking real money for other
+# businesses would need an account for each of them.
 PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="")
 PAYSTACK_WEBHOOK_SECRET = env("PAYSTACK_WEBHOOK_SECRET", default="")
-PAYSTACK_URL = env("PAYSTACK_URL", default="https://api.paystack.co").rstrip("/")
+PAYSTACK_URL = env("PAYSTACK_URL", default="https://api.paystack.co").rstrip(
+    "/"
+)
 if PAYSTACK_SECRET_KEY and not PAYSTACK_SECRET_KEY.startswith("sk_test_"):
-    raise ImproperlyConfigured("PAYSTACK_SECRET_KEY must be a test key, starting with sk_test_.")
+    raise ImproperlyConfigured(
+        "PAYSTACK_SECRET_KEY must be a test key, starting with sk_test_."
+    )
 if PAYSTACK_URL != "https://api.paystack.co" and not DEBUG:
-    raise ImproperlyConfigured("PAYSTACK_URL can only be changed in development.")
+    raise ImproperlyConfigured(
+        "PAYSTACK_URL can only be changed in development."
+    )
 
 # Without EMAIL_URL nothing is sent, and emails wait in the database.
 MAILERS = {}
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="billing@tidebill.example")
+DEFAULT_FROM_EMAIL = env(
+    "DEFAULT_FROM_EMAIL", default="billing@tidebill.example"
+)
 if env("EMAIL_URL", default=""):
     _mail = env.email_url("EMAIL_URL")
     MAILERS["default"] = {"BACKEND": _mail["EMAIL_BACKEND"]}
@@ -139,18 +178,37 @@ if env("EMAIL_URL", default=""):
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "UserAttributeSimilarityValidator"
+        )
+    },
+    {
+        "NAME": (
+            "django.contrib.auth.password_validation.MinimumLengthValidator"
+        ),
         "OPTIONS": {"min_length": 10},
     },
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {
+        "NAME": (
+            "django.contrib.auth.password_validation.CommonPasswordValidator"
+        )
+    },
+    {
+        "NAME": (
+            "django.contrib.auth.password_validation.NumericPasswordValidator"
+        )
+    },
 ]
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication"
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated"
+    ],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_PAGINATION_CLASS": "config.pagination.Pages",
@@ -160,11 +218,15 @@ REST_FRAMEWORK = {
         "register": "10/hour",
         "demo": "60/min",
         "send_email": "30/hour",
+        "invite": "20/hour",
+        "invitation": "30/min",
+        "api_key": "120/min",
         "pay_page": "120/min",
         "pay_action": "30/min",
     },
-    # How many proxies to trust when finding a visitor's address. With 0, visitors behind a proxy share
-    # one limit. Set it only when sure: too high a number lets anyone dodge the limits.
+    # How many proxies to trust when finding a visitor's address. With
+    # 0, visitors behind a proxy share one limit. Set it only when sure:
+    # too high a number lets anyone dodge the limits.
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }
 SPECTACULAR_SETTINGS = {
@@ -179,6 +241,7 @@ SPECTACULAR_SETTINGS = {
         "PaymentStatusEnum": "billing.models.Payment.Status",
         "RefundStatusEnum": "billing.models.Refund.Status",
         "EmailKindEnum": "billing.models.Email.Kind",
+        "RoleEnum": "workspaces.models.Role",
         "LedgerKindEnum": "billing.models.LedgerEntry.Kind",
     },
 }
@@ -189,17 +252,23 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# On a live server Django also serves the built interface, so everything shares one address.
-FRONTEND_DIST = env.path("FRONTEND_DIST", default=str(BASE_DIR.parent / "web" / "dist"))
+# On a live server Django also serves the built interface, so everything
+# shares one address.
+FRONTEND_DIST = env.path(
+    "FRONTEND_DIST", default=str(BASE_DIR.parent / "web" / "dist")
+)
 if Path(FRONTEND_DIST).is_dir():
     WHITENOISE_ROOT = str(FRONTEND_DIST)
 
 
 def WHITENOISE_IMMUTABLE_FILE_TEST(path, url):  # noqa: N802
-    return url.startswith("/assets/")  # Vite puts a hash of the contents in these names.
+    return url.startswith(
+        "/assets/"
+    )  # Vite puts a hash of the contents in these names.
 
 
-# The browser runs only our own scripts and talks only to our own server.
+# The browser runs only our own scripts and talks only to our own
+# server.
 SECURE_CSP = {
     "default-src": [CSP.SELF],
     "img-src": [CSP.SELF, "data:"],
@@ -213,17 +282,38 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 if not DEBUG:
     SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if env.bool("BEHIND_PROXY", False) else None
+    SECURE_PROXY_SSL_HEADER = (
+        ("HTTP_X_FORWARDED_PROTO", "https")
+        if env.bool("BEHIND_PROXY", False)
+        else None
+    )
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# Unexpected errors are sent to Sentry when this is set, without
+# personal data.
+if env("SENTRY_DSN", default=""):
+    start_tracking(
+        env("SENTRY_DSN"), environment="development" if DEBUG else "live"
+    )
 
 # Without this, Django writes errors nowhere when DEBUG is off.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {"plain": {"format": "{levelname} {name}: {message}", "style": "{"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "formatters": {
+        "plain": {"format": "{levelname} {name}: {message}", "style": "{"}
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"}
+    },
     "root": {"handlers": ["console"], "level": "WARNING"},
-    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        }
+    },
 }

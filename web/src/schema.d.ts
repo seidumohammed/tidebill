@@ -86,6 +86,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invitations/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The page behind the link in an invitation email. */
+        get: operations["invitations_retrieve"];
+        put?: never;
+        /** @description Join the workspace. Works while registration is closed, because an owner chose this person. */
+        post: operations["invitations_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pay/{token}/": {
         parameters: {
             query?: never;
@@ -131,6 +149,41 @@ export interface paths {
         put?: never;
         /** @description No cookies are read here, so there is no session for another site to misuse. */
         post: operations["pay_checkout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/api-keys/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        get: operations["workspaces_api_keys_list"];
+        put?: never;
+        /** @description The key is in this answer only. It cannot be shown again. */
+        post: operations["workspaces_api_keys_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/api-keys/{id}/revoke/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        post: operations["workspaces_api_keys_revoke_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -202,6 +255,41 @@ export interface paths {
         /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
         post: operations["workspaces_customers_restore_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/invitations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Invitations that can still be accepted. */
+        get: operations["workspaces_invitations_list"];
+        put?: never;
+        /** @description Invitations that can still be accepted. */
+        post: operations["workspaces_invitations_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/invitations/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        delete: operations["workspaces_invitations_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -326,6 +414,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_slug}/invoices/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The invoices the same filters would list, as a CSV file. */
+        get: operations["workspaces_invoices_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_slug}/ledger/": {
         parameters: {
             query?: never;
@@ -372,6 +477,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/members/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        delete: operations["workspaces_members_destroy"];
+        options?: never;
+        head?: never;
+        /** @description For owners signed in to the site. API keys are not accepted at all. */
+        patch: operations["workspaces_members_partial_update"];
         trace?: never;
     };
     "/api/workspaces/{workspace_slug}/overview/": {
@@ -454,6 +577,40 @@ export interface paths {
         put?: never;
         /** @description List, create, read, change, archive and restore. There is deliberately no delete. */
         post: operations["workspaces_plans_restore_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/revenue/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Recurring revenue for each month, and for each plan today. */
+        get: operations["workspaces_revenue_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/revenue/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The monthly figures as a CSV file. */
+        get: operations["workspaces_revenue_export_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -550,6 +707,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Needed only when the invited person has no account yet. */
+        AcceptInvitationRequest: {
+            name?: string;
+            password?: string;
+        };
         AccountBalance: {
             currency: string;
             account: components["schemas"]["AccountBalanceAccountEnum"];
@@ -579,6 +741,24 @@ export interface components {
             currency: string;
             invoices: number;
             total_minor: number;
+        };
+        ApiKey: {
+            readonly id: number;
+            name: string;
+            /** @description The start of the key, to tell keys apart. */
+            readonly prefix: string;
+            can_write?: boolean;
+            readonly created_by_name: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly last_used_at: string | null;
+            /** Format: date-time */
+            readonly revoked_at: string | null;
+        };
+        ApiKeyRequest: {
+            name: string;
+            can_write?: boolean;
         };
         CancelSubscriptionRequest: {
             /** @default false */
@@ -640,9 +820,10 @@ export interface components {
          *     * `reminder_7` - Reminder, 7 days late
          *     * `reminder_14` - Reminder, 14 days late
          *     * `copy` - Copy
+         *     * `invitation` - Invitation
          * @enum {string}
          */
-        EmailKindEnum: "invoice" | "reminder_1" | "reminder_7" | "reminder_14" | "copy";
+        EmailKindEnum: "invoice" | "reminder_1" | "reminder_7" | "reminder_14" | "copy" | "invitation";
         /**
          * @description * `queued` - Waiting to send
          *     * `sent` - Sent
@@ -658,6 +839,24 @@ export interface components {
          * @enum {string}
          */
         IntervalEnum: "month" | "year";
+        Invitation: {
+            readonly id: number;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["RoleEnum"];
+            readonly invited_by_name: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly expires_at: string;
+            /** @description For passing on by hand if the email does not arrive. */
+            readonly link: string;
+        };
+        InvitationRequest: {
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["RoleEnum"];
+        };
         Invoice: {
             /** Format: uuid */
             readonly id: string;
@@ -745,6 +944,31 @@ export interface components {
          * @enum {string}
          */
         MethodEnum: "paystack" | "manual";
+        NewApiKey: {
+            readonly id: number;
+            name: string;
+            /** @description The start of the key, to tell keys apart. */
+            readonly prefix: string;
+            can_write?: boolean;
+            readonly created_by_name: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly last_used_at: string | null;
+            /** Format: date-time */
+            readonly revoked_at: string | null;
+            /** @description Shown once. */
+            readonly key: string;
+        };
+        /** @description What the person holding the link sees. */
+        OpenInvitation: {
+            workspace: string;
+            invited_by: string;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["RoleEnum"];
+            has_account: boolean;
+        };
         Overview: {
             active_customers: number;
             archived_customers: number;
@@ -752,6 +976,21 @@ export interface components {
             live_subscriptions: number;
             amounts_due: components["schemas"]["AmountDue"][];
             recent_activity: components["schemas"]["Activity"][];
+        };
+        PaginatedApiKeyList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["ApiKey"][];
         };
         PaginatedCustomerList: {
             /** @example 123 */
@@ -767,6 +1006,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Customer"][];
+        };
+        PaginatedInvitationList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Invitation"][];
         };
         PaginatedInvoiceList: {
             /** @example 123 */
@@ -842,6 +1096,9 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Subscription"][];
+        };
+        PatchedChangeRoleRequest: {
+            role?: components["schemas"]["RoleEnum"];
         };
         PatchedCustomerRequest: {
             name?: string;
@@ -967,6 +1224,45 @@ export interface components {
             /** Format: int64 */
             amount_minor: number;
             reason: string;
+        };
+        Revenue: {
+            /** Format: date */
+            as_of: string;
+            currencies: components["schemas"]["RevenueCurrency"][];
+        };
+        RevenueCurrency: {
+            currency: string;
+            months: components["schemas"]["RevenueMonth"][];
+            plans: components["schemas"]["RevenuePlan"][];
+        };
+        RevenueMonth: {
+            /** Format: date */
+            month: string;
+            opening_minor: number;
+            new_minor: number;
+            returning_minor: number;
+            increased_minor: number;
+            /** @description Zero or negative. */
+            decreased_minor: number;
+            /** @description Zero or negative. */
+            lost_minor: number;
+            closing_minor: number;
+            customers_opening: number;
+            customers_gained: number;
+            customers_lost: number;
+            customers_closing: number;
+            /**
+             * Format: double
+             * @description Customers lost, of those at the start.
+             */
+            lost_percent: number | null;
+            /** @description Payments less refunds. */
+            received_minor: number;
+        };
+        RevenuePlan: {
+            plan: string;
+            customers: number;
+            monthly_minor: number;
         };
         /**
          * @description * `owner` - Owner
@@ -1144,6 +1440,52 @@ export interface operations {
             };
         };
     };
+    invitations_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenInvitation"];
+                };
+            };
+        };
+    };
+    invitations_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcceptInvitationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
     pay_retrieve: {
         parameters: {
             query?: never;
@@ -1203,6 +1545,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Checkout"];
+                };
+            };
+        };
+    };
+    workspaces_api_keys_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedApiKeyList"];
+                };
+            };
+        };
+    };
+    workspaces_api_keys_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewApiKey"];
+                };
+            };
+        };
+    };
+    workspaces_api_keys_revoke_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKey"];
                 };
             };
         };
@@ -1354,6 +1769,78 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Customer"];
                 };
+            };
+        };
+    };
+    workspaces_invitations_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedInvitationList"];
+                };
+            };
+        };
+    };
+    workspaces_invitations_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+        };
+    };
+    workspaces_invitations_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1528,6 +2015,27 @@ export interface operations {
             };
         };
     };
+    workspaces_invoices_export_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
     workspaces_ledger_list: {
         parameters: {
             query?: {
@@ -1597,6 +2105,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedMemberList"];
+                };
+            };
+        };
+    };
+    workspaces_members_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    workspaces_members_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedChangeRoleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
                 };
             };
         };
@@ -1768,6 +2323,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    workspaces_revenue_retrieve: {
+        parameters: {
+            query?: {
+                months?: 12 | 24 | 6;
+            };
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revenue"];
+                };
+            };
+        };
+    };
+    workspaces_revenue_export_retrieve: {
+        parameters: {
+            query?: {
+                months?: 12 | 24 | 6;
+            };
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

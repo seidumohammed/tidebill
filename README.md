@@ -1,10 +1,12 @@
 # Tidebill
 
-A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices, emails customers for it and takes payments through Paystack's test mode. Revenue reports come next, as listed in [PLAN.md](PLAN.md).
+A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices, emails customers for it, takes payments through Paystack's test mode and reports recurring revenue.
+
+The [case study](docs/case-study.md) explains the hardest problems and what I would do next. [PLAN.md](PLAN.md) lists the rules every part follows.
 
 **Built with:** Django 6.1, Django REST Framework, PostgreSQL 16, Celery, Redis, React 19, TypeScript, TanStack Query.
 
-## What works now (stages 1 to 4)
+## What it does
 
 - Registration and sign-in with secure session cookies, CSRF protection and rate limits
 - Separate workspaces, with owner, manager and viewer roles
@@ -19,6 +21,11 @@ A subscription billing platform for small software businesses. Each business get
 - Full and part refunds, protected against double clicks and lost connections
 - Signed webhooks, and a job that asks Paystack about anything that is still unfinished
 - A double-entry ledger, with a command that compares it with the invoices
+- A revenue page: monthly recurring revenue, why it moved, customers lost and revenue by plan
+- CSV downloads for invoices and revenue, safe to open in a spreadsheet
+- Team invitations by email, role changes and removal, with at least one owner always left
+- API keys for other programs, read only or able to change things, each with its own request limit
+- Crash reports to Sentry, without personal data (optional)
 - A log of who changed what
 - A one-click demo that can look at everything and change nothing
 - API documentation generated from the code, at `/api/docs/`
@@ -44,6 +51,11 @@ A subscription billing platform for small software businesses. Each business get
 | A second payment is recorded as owed to the customer | The money is real, so hiding or refusing it would make the books wrong |
 | The database refuses unbalanced, changed or deleted ledger entries | The rule holds even for someone working directly in the database |
 | The app does not start with a live Paystack key | This is a demonstration and must never take real money |
+| Revenue is worked out from invoices, not stored | There is no second set of figures to drift away from the first |
+| Late payments and voided invoices do not change recurring revenue | It measures what customers agreed to pay, and cash is shown separately |
+| Only a fingerprint of an API key is stored | A leaked database does not give anyone a working key |
+| Removing an owner ends the keys and invitations they made | Otherwise a removed person keeps a way back in |
+| API keys can never manage the team or other keys | A stolen key cannot give itself more access |
 | Django serves the built interface | One address, so cookies stay simple and there is one thing to deploy |
 | Session cookies, not tokens in browser storage | Scripts on the page cannot read the session cookie |
 | TypeScript types are generated from the API | A changed field breaks the build, not the live page |
@@ -97,6 +109,16 @@ Open http://localhost:5670. Local demo accounts, both with the password `tidebil
 
 All demo people and companies are made up.
 
+## Use the API
+
+An owner can create a key on the **API keys** page. It is shown once.
+
+```
+curl -H "Authorization: Bearer YOUR_KEY" http://localhost:5670/api/workspaces/YOUR_WORKSPACE/customers/
+```
+
+Every endpoint is described at `/api/docs/`. A missing or wrong key gets 401, a key without permission gets 403, and more than 120 requests a minute gets 429.
+
 ## Put it online
 
 `Dockerfile` builds one image that serves both the API and the interface. `render.yaml` sets it up on Render, and [docs/go-live.md](docs/go-live.md) has the steps. On a live server the demo accounts have no password, and registration and the admin site are off unless switched on.
@@ -105,10 +127,13 @@ To try the live settings locally, run `npm run build` in `web`, then `python scr
 
 ## Checks
 
+Python follows PEP 8: 79 characters for code and 72 for comments and docstrings, both checked by Ruff.
+
 ```
 cd server
 pytest
-ruff check .
+ruff check . ../scripts
+ruff format --check . ../scripts
 python manage.py spectacular --file openapi.yaml --validate
 python manage.py check_ledger
 

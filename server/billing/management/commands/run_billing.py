@@ -6,7 +6,10 @@ from billing.services import renew_due_subscriptions
 
 
 class Command(BaseCommand):
-    help = "Run every scheduled job once: renewals, payments, reminders, then email. Safe to run at any time."
+    help = (
+        "Run every scheduled job once: renewals, payments, reminders, then"
+        " email. Safe to run at any time."
+    )
 
     def handle(self, *args, **options):
         renewed, not_renewed = renew_due_subscriptions()

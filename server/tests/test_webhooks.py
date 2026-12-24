@@ -15,10 +15,11 @@ from .fake_paystack import signed
 
 URL = "/api/webhooks/paystack/"
 
-# Published by Paystack in the tests of its WooCommerce plugin, so these do not depend on our own code.
+# Published by Paystack in the tests of its WooCommerce plugin, so these
+# do not depend on our own code.
 BODY = (
-    b'{"event":"charge.success","data":{"reference":"123_1730000000","amount":500000,'
-    b'"currency":"NGN","domain":"test"}}'
+    b'{"event":"charge.success","data":{"reference":"123_1730000000",'
+    b'"amount":500000,"currency":"NGN","domain":"test"}}'
 )
 SENT_AT = 1793894400
 SECRET_A, SECRET_B = "whsec_" + "a" * 64, "whsec_" + "b" * 64
@@ -54,7 +55,8 @@ def test_paystacks_own_examples_are_accepted(keys):
     assert valid(ONE)
     assert valid(ONE, now=SENT_AT + 300)
     keys.PAYSTACK_WEBHOOK_SECRET = SECRET_B
-    assert valid(BOTH)  # While secrets are being replaced, there is one signature for each.
+    # While secrets are being replaced, there is one signature for each.
+    assert valid(BOTH)
     keys.PAYSTACK_WEBHOOK_SECRET = ""
     assert valid(OLD_HEX, name="X-Paystack-Signature")
 
@@ -65,18 +67,30 @@ def test_forged_changed_and_old_messages_are_refused(keys):
     assert not valid(ONE, now=SENT_AT - 301)
     assert not valid(ONE.replace(str(SENT_AT), str(SENT_AT + 1)))
     assert not valid(f"t={SENT_AT + 1},{ONE}")
-    for header in ["", "garbage", f"t={SENT_AT}", f"v1=whk:{HEX_A}", f"t=abc,v1=whk:{HEX_A}", "é", OLD_HEX]:
+    for header in [
+        "",
+        "garbage",
+        f"t={SENT_AT}",
+        f"v1=whk:{HEX_A}",
+        f"t=abc,v1=whk:{HEX_A}",
+        "é",
+        OLD_HEX,
+    ]:
         assert not valid(header)
-    # Once the new secret is set, the API key alone cannot sign messages.
+    # Once the new secret is set, the API key alone cannot sign
+    # messages.
     assert not valid(OLD_HEX, name="X-Paystack-Signature")
     keys.PAYSTACK_WEBHOOK_SECRET = SECRET_B
     assert not valid(ONE)
 
 
 def post(body, headers):
-    # This client insists on CSRF tokens like a real browser session, so it shows none is needed here.
+    # This client insists on CSRF tokens like a real browser session, so
+    # it shows none is needed here.
     client = Client(enforce_csrf_checks=True)
-    return client.post(URL, body, content_type="application/json", headers=headers).status_code
+    return client.post(
+        URL, body, content_type="application/json", headers=headers
+    ).status_code
 
 
 @pytest.mark.django_db
@@ -84,16 +98,30 @@ def test_only_signed_messages_are_kept(paystack):
     body, headers = signed("charge.success", {"reference": "tb-1"})
     assert post(body, {}) == 401
     assert post(body + b" ", headers) == 401
-    assert post(*signed("charge.success", {"reference": "tb-1"}, key="sk_test_wrong")) == 401
+    assert (
+        post(
+            *signed(
+                "charge.success", {"reference": "tb-1"}, key="sk_test_wrong"
+            )
+        )
+        == 401
+    )
     assert PaymentEvent.objects.count() == 0
     assert post(body, headers) == 200
 
 
 @pytest.mark.django_db
-def test_a_repeated_message_is_kept_once_and_without_personal_details(paystack):
-    message = signed("charge.success", {"reference": "tb-1", "customer": {"email": "someone@x.test"}})
+def test_a_repeated_message_is_kept_once_and_without_personal_details(
+    paystack,
+):
+    message = signed(
+        "charge.success",
+        {"reference": "tb-1", "customer": {"email": "someone@x.test"}},
+    )
     assert [post(*message) for _ in range(3)] == [200, 200, 200]
-    assert "someone" not in json.dumps(PaymentEvent.objects.values().get(), default=str)
+    assert "someone" not in json.dumps(
+        PaymentEvent.objects.values().get(), default=str
+    )
 
 
 @pytest.mark.django_db
@@ -106,24 +134,37 @@ def test_strange_messages_do_no_harm(paystack, settings):
     assert payments.process_events() == (1, 0)
     assert Client().get(URL).status_code == 405
     settings.PAYSTACK_SECRET_KEY = ""
-    assert post(*signed("charge.success", {"reference": "tb-1"}, key="")) == 404
+    assert (
+        post(*signed("charge.success", {"reference": "tb-1"}, key="")) == 404
+    )
 
 
 @pytest.mark.django_db
-def test_the_message_is_checked_with_paystack_before_anything_is_paid(acme, paystack):
+def test_the_message_is_checked_with_paystack_before_anything_is_paid(
+    acme, paystack
+):
     """Even a correctly signed message is only a hint."""
     bill = services.start_subscription(
         customer=acme.customer, plan=acme.plan, actor=acme.owner
     ).invoices.get()
     payments.start_checkout(bill)
     payment = bill.payments.get()
-    post(*signed("charge.success", {"reference": payment.reference, "status": "success"}))
+    post(
+        *signed(
+            "charge.success",
+            {"reference": payment.reference, "status": "success"},
+        )
+    )
     payments.process_events()
     bill.refresh_from_db()
     assert bill.status == "open"
 
     paystack.customer_pays(payment)
-    post(*signed("charge.success", {"reference": payment.reference, "again": True}))
+    post(
+        *signed(
+            "charge.success", {"reference": payment.reference, "again": True}
+        )
+    )
     paystack.broken = httpx.ConnectError("Down")
     assert payments.process_events() == (0, 1)
     paystack.broken = None
@@ -151,7 +192,15 @@ def test_a_refund_message_updates_the_refund(acme, paystack):
         actor=acme.owner,
     )
     paystack.finish_refund(refund)
-    post(*signed("refund.processed", {"transaction_reference": payment.reference, "status": "processed"}))
+    post(
+        *signed(
+            "refund.processed",
+            {
+                "transaction_reference": payment.reference,
+                "status": "processed",
+            },
+        )
+    )
     payments.process_events()
     refund.refresh_from_db()
     assert refund.status == "processed"
@@ -161,14 +210,19 @@ def test_a_refund_message_updates_the_refund(acme, paystack):
     ("changes", "message"),
     [
         ({"PAYSTACK_SECRET_KEY": "sk_live_123"}, "must be a test key"),
-        ({"PAYSTACK_URL": "http://elsewhere.test", "DEBUG": "false"}, "only be changed in development"),
+        (
+            {"PAYSTACK_URL": "http://elsewhere.test", "DEBUG": "false"},
+            "only be changed in development",
+        ),
     ],
 )
 def test_the_app_does_not_start_with_unsafe_payment_settings(changes, message):
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-B", "-c", "import config.settings"],
         cwd=Path(__file__).parent.parent,
-        env=os.environ | {"SECRET_KEY": "x" * 60, "ALLOWED_HOSTS": "x.test"} | changes,
+        env=os.environ
+        | {"SECRET_KEY": "x" * 60, "ALLOWED_HOSTS": "x.test"}
+        | changes,
         capture_output=True,
         text=True,
     )

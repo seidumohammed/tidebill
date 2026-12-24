@@ -4,7 +4,7 @@ Tidebill (working name) lets a business set up plans, subscribe customers, send 
 
 ## Stages
 
-Stages 1 to 4 are done. The live demo was moved forward from stage 6.
+All six stages are built. Putting the demo online waits for the hosting accounts, and [docs/go-live.md](docs/go-live.md) has the steps.
 
 | Stage | What gets built | Main skill shown |
 |---|---|---|
@@ -23,6 +23,8 @@ Stages 1 to 4 are done. The live demo was moved forward from stage 6.
 - Every workspace query goes through one base class. A user who is not a member gets "not found", which does not reveal that the workspace exists.
 - Paystack is asked directly before any payment or refund is recorded.
 - Every movement of money is a balanced ledger entry. Entries are corrected with new ones, never edited.
+- Recurring revenue is always worked out from invoices. It is never stored.
+- A workspace always has at least one owner.
 - Every change writes an activity entry in the same database transaction.
 
 ## Not planned
