@@ -45,8 +45,20 @@ Then add the address to the README, the repository's About box, your CV and Link
 | `REGISTRATION_OPEN` | false | Strangers cannot create accounts or store personal data |
 | `ADMIN_ENABLED` | false | Hides Django's admin site |
 | `EMAIL_URL` | not set | No email is sent. Free Render apps cannot use the usual mail ports |
+| `PAYSTACK_SECRET_KEY` | not set | Online payment is off. See below |
 | `REDIS_URL` | not set | Rate limits are counted in the app's memory, which is enough for one process |
 | `NUM_PROXIES` | not set | All visitors share the sign-in and demo limits. Render does not document how it reports visitor addresses, so a guess could let someone dodge the limits |
+
+## Online payments (optional)
+
+The public demo shows example payments, refunds and the ledger without a Paystack account. Nobody can pay a demo invoice. Payments only matter live if you open registration.
+
+1. In Paystack's dashboard, stay in **test mode** and copy the secret key, which starts with `sk_test_`. The app refuses to start with a live key.
+2. In Render, set `PAYSTACK_SECRET_KEY`. Do not put it in chat, in email or in the repository.
+3. In Paystack's test settings, set the webhook address to `https://your-address/api/webhooks/paystack/`.
+4. If Paystack shows a webhook signing secret, which starts with `whsec_`, set `PAYSTACK_WEBHOOK_SECRET` too. The app then accepts only the newer signature.
+
+On the free plan the jobs run only when the app wakes, so a refund can show "On its way" until then.
 
 ## Updating and undoing
 

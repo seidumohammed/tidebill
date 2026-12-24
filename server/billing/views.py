@@ -1,5 +1,5 @@
 from django.db import IntegrityError, transaction
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, viewsets
@@ -12,15 +12,18 @@ from rest_framework.throttling import ScopedRateThrottle
 from workspaces.access import WorkspaceMixin
 from workspaces.services import record
 
-from . import services
-from .models import Customer, Invoice, Plan, Subscription
+from . import ledger, payments, services
+from .models import Customer, Invoice, LedgerEntry, Plan, Subscription
 from .pdf import invoice_pdf
 from .serializers import (
+    AccountBalanceSerializer,
     CancelSubscriptionSerializer,
     ChangePlanSerializer,
     CustomerSerializer,
     InvoiceSerializer,
+    LedgerEntrySerializer,
     PlanSerializer,
+    RequestRefundSerializer,
     StartSubscriptionSerializer,
     SubscriptionSerializer,
 )
@@ -198,7 +201,9 @@ class SubscriptionViewSet(
 class InvoiceViewSet(BillingErrorMixin, WorkspaceMixin, viewsets.ReadOnlyModelViewSet):
     """Invoices are created by billing and cannot be edited, only marked paid or voided."""
 
-    queryset = Invoice.objects.select_related("workspace").prefetch_related("lines", "emails")
+    queryset = Invoice.objects.select_related("workspace").prefetch_related(
+        "lines", "emails", "payments__refunds"
+    )
     serializer_class = InvoiceSerializer
     filter_backends = [SearchFilter]
     search_fields = ["customer_name", "customer_email"]
@@ -212,20 +217,33 @@ class InvoiceViewSet(BillingErrorMixin, WorkspaceMixin, viewsets.ReadOnlyModelVi
     @extend_schema(request=None)
     @action(detail=True, methods=["post"], url_path="mark-paid")
     def mark_paid(self, request, **kwargs):
-        invoice = services.mark_invoice_paid(self.get_object(), actor=request.user)
-        return Response(self.get_serializer(invoice).data)
+        services.mark_invoice_paid(self.get_object(), actor=request.user)
+        return Response(self.get_serializer(self.get_object()).data)
 
     @extend_schema(request=None)
     @action(detail=True, methods=["post"])
     def void(self, request, **kwargs):
-        invoice = services.void_invoice(self.get_object(), actor=request.user)
-        return Response(self.get_serializer(invoice).data)
+        services.void_invoice(self.get_object(), actor=request.user)
+        return Response(self.get_serializer(self.get_object()).data)
 
     @extend_schema(request=None)
     @action(detail=True, methods=["post"], throttle_classes=[ScopedRateThrottle], throttle_scope="send_email")
     def send(self, request, **kwargs):
         """Email the invoice to the customer again."""
         services.send_invoice_copy(self.get_object(), actor=request.user)
+        return Response(self.get_serializer(self.get_object()).data)
+
+    @extend_schema(request=RequestRefundSerializer)
+    @action(detail=True, methods=["post"])
+    def refund(self, request, **kwargs):
+        """Send back all or part of an online payment."""
+        form = RequestRefundSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = dict(form.validated_data)
+        payment = self.get_object().payments.filter(pk=data.pop("payment")).first()
+        if payment is None:
+            raise Http404
+        payments.refund_payment(payment, **data, actor=request.user)
         return Response(self.get_serializer(self.get_object()).data)
 
     @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
@@ -240,3 +258,13 @@ class InvoiceViewSet(BillingErrorMixin, WorkspaceMixin, viewsets.ReadOnlyModelVi
                 "Cache-Control": "private, no-store",
             },
         )
+
+
+class LedgerViewSet(WorkspaceMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
+    queryset = LedgerEntry.objects.select_related("invoice").prefetch_related("postings")
+    serializer_class = LedgerEntrySerializer
+
+    @extend_schema(responses=AccountBalanceSerializer(many=True))
+    @action(detail=False, pagination_class=None)
+    def balances(self, request, **kwargs):
+        return Response(AccountBalanceSerializer(ledger.balances(self.workspace), many=True).data)

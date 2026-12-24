@@ -130,5 +130,5 @@ def test_lists_use_a_fixed_number_of_queries(acme, path, django_assert_max_num_q
             workspace=acme.workspace, name=f"P{number}", email=f"p{number}@x.test"
         )
         start(acme, customer=customer)
-    with django_assert_max_num_queries(7):
+    with django_assert_max_num_queries(9):
         assert acme.owner_client.get(acme.url(path)).json()["count"] == 5

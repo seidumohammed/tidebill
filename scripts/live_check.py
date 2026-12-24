@@ -31,6 +31,8 @@ env = os.environ | {
     "REGISTRATION_OPEN": "false",
     "ADMIN_ENABLED": "false",
     "SECURE_SSL_REDIRECT": "false",
+    "PAYSTACK_SECRET_KEY": "",  # server/.env may hold the stand-in, which live settings refuse.
+    "PAYSTACK_URL": "https://api.paystack.co",
 }
 manage = [sys.executable, "-B", str(ROOT / "server" / "manage.py")]
 subprocess.run([*manage, "collectstatic", "--noinput", "-v0"], env=env, check=True)

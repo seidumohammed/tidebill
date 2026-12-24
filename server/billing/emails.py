@@ -168,6 +168,12 @@ def _give_up(email, reason):
     record(email.invoice.workspace, None, "invoice.could_not_email", f"{email.invoice} to {email.to}")
 
 
+def _how_to_pay(invoice):
+    from .payments import can_pay_online, pay_url  # Imported here because payments builds on this module.
+
+    return f"\n\nPay online: {pay_url(invoice)}" if can_pay_online(invoice) else ""
+
+
 def _message(email):
     invoice, workspace = email.invoice, email.invoice.workspace
     seller = " ".join(workspace.name.split())  # A line break here could add headers of its own.
@@ -178,13 +184,13 @@ def _message(email):
         if invoice.status == Invoice.Status.PAID:
             text += " It has been paid, so there is nothing to do."
         else:
-            text += f" Please pay it by {due}."
+            text += f" Please pay it by {due}." + _how_to_pay(invoice)
     else:
         subject = f"Reminder: invoice {invoice} from {seller} is overdue"
         text = (
             f"Invoice {invoice} for {total} was due on {due}, and we have not recorded a payment.\n\n"
             "If you have paid in the last few days, please ignore this message. The invoice is attached."
-        )
+        ) + _how_to_pay(invoice)
     sender = parseaddr(settings.DEFAULT_FROM_EMAIL)[1]
     owner = workspace.memberships.filter(role=Role.OWNER).select_related("user").order_by("pk").first()
     message = mail.EmailMessage(

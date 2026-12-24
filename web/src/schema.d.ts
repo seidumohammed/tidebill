@@ -86,6 +86,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pay/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description No cookies are read here, so there is no session for another site to misuse. */
+        get: operations["pay_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pay/{token}/check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The customer is back from Paystack. Ask Paystack, not the browser, whether they paid. */
+        post: operations["pay_check_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pay/{token}/checkout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description No cookies are read here, so there is no session for another site to misuse. */
+        post: operations["pay_checkout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_slug}/customers/": {
         parameters: {
             query?: never;
@@ -224,6 +275,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_slug}/invoices/{id}/refund/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send back all or part of an online payment. */
+        post: operations["workspaces_invoices_refund_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_slug}/invoices/{id}/send/": {
         parameters: {
             query?: never;
@@ -252,6 +320,38 @@ export interface paths {
         put?: never;
         /** @description Invoices are created by billing and cannot be edited, only marked paid or voided. */
         post: operations["workspaces_invoices_void_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/ledger/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaces_ledger_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/ledger/balances/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaces_ledger_balances_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -450,6 +550,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountBalance: {
+            currency: string;
+            account: components["schemas"]["AccountBalanceAccountEnum"];
+            balance_minor: number;
+        };
+        /**
+         * @description * `receivable` - receivable
+         *     * `paystack` - paystack
+         *     * `outside` - outside
+         *     * `customer_credit` - customer_credit
+         *     * `revenue` - revenue
+         *     * `refunds` - refunds
+         *     * `fees` - fees
+         * @enum {string}
+         */
+        AccountBalanceAccountEnum: "receivable" | "paystack" | "outside" | "customer_credit" | "revenue" | "refunds" | "fees";
         Activity: {
             readonly id: number;
             /** @description Kept as it was at the time. */
@@ -471,6 +587,10 @@ export interface components {
         ChangePlanRequest: {
             /** Format: uuid */
             plan: string;
+        };
+        Checkout: {
+            /** Format: uri */
+            url: string;
         };
         /**
          * @description * `GHS` - Ghanaian cedi
@@ -505,7 +625,7 @@ export interface components {
         Email: {
             /** Format: uuid */
             readonly id: string;
-            kind: components["schemas"]["KindEnum"];
+            kind: components["schemas"]["EmailKindEnum"];
             /** Format: email */
             to: string;
             status?: components["schemas"]["EmailStatusEnum"];
@@ -514,6 +634,15 @@ export interface components {
             /** Format: date-time */
             sent_at?: string | null;
         };
+        /**
+         * @description * `invoice` - Invoice
+         *     * `reminder_1` - Reminder, 1 day late
+         *     * `reminder_7` - Reminder, 7 days late
+         *     * `reminder_14` - Reminder, 14 days late
+         *     * `copy` - Copy
+         * @enum {string}
+         */
+        EmailKindEnum: "invoice" | "reminder_1" | "reminder_7" | "reminder_14" | "copy";
         /**
          * @description * `queued` - Waiting to send
          *     * `sent` - Sent
@@ -549,6 +678,10 @@ export interface components {
             paid_at?: string | null;
             lines: components["schemas"]["InvoiceLine"][];
             emails: components["schemas"]["Email"][];
+            payments: components["schemas"]["Payment"][];
+            readonly refunded_minor: number;
+            /** @description The link to share with the customer, or nothing if the invoice cannot be paid online. */
+            readonly pay_url: string | null;
         };
         InvoiceLine: {
             readonly id: number;
@@ -566,15 +699,39 @@ export interface components {
          * @enum {string}
          */
         InvoiceStatusEnum: "open" | "paid" | "void";
+        LedgerEntry: {
+            readonly id: number;
+            readonly kind: components["schemas"]["LedgerKindEnum"];
+            invoice: string;
+            readonly currency: components["schemas"]["CurrencyEnum"];
+            /** Format: date */
+            readonly entry_date: string;
+            postings: components["schemas"]["LedgerPosting"][];
+        };
         /**
-         * @description * `invoice` - Invoice
-         *     * `reminder_1` - Reminder, 1 day late
-         *     * `reminder_7` - Reminder, 7 days late
-         *     * `reminder_14` - Reminder, 14 days late
-         *     * `copy` - Copy
+         * @description * `invoice_issued` - Invoice issued
+         *     * `invoice_voided` - Invoice voided
+         *     * `payment_received` - Payment received
+         *     * `payment_refunded` - Payment refunded
          * @enum {string}
          */
-        KindEnum: "invoice" | "reminder_1" | "reminder_7" | "reminder_14" | "copy";
+        LedgerKindEnum: "invoice_issued" | "invoice_voided" | "payment_received" | "payment_refunded";
+        LedgerPosting: {
+            readonly account: components["schemas"]["LedgerPostingAccountEnum"];
+            /** @description Debits are positive, credits are negative. */
+            readonly amount_minor: number;
+        };
+        /**
+         * @description * `receivable` - Owed by customers
+         *     * `paystack` - Paystack balance
+         *     * `outside` - Received outside Tidebill
+         *     * `customer_credit` - Owed back to customers
+         *     * `revenue` - Revenue
+         *     * `refunds` - Refunds
+         *     * `fees` - Payment fees
+         * @enum {string}
+         */
+        LedgerPostingAccountEnum: "receivable" | "paystack" | "outside" | "customer_credit" | "revenue" | "refunds" | "fees";
         Member: {
             readonly id: number;
             name: string;
@@ -582,6 +739,12 @@ export interface components {
             email: string;
             role: components["schemas"]["RoleEnum"];
         };
+        /**
+         * @description * `paystack` - Paystack
+         *     * `manual` - Recorded by hand
+         * @enum {string}
+         */
+        MethodEnum: "paystack" | "manual";
         Overview: {
             active_customers: number;
             archived_customers: number;
@@ -619,6 +782,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Invoice"][];
+        };
+        PaginatedLedgerEntryList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["LedgerEntry"][];
         };
         PaginatedMemberList: {
             /** @example 123 */
@@ -682,6 +860,51 @@ export interface components {
             /** @default 0 */
             trial_days: number;
         };
+        /** @description Only what the customer already has on their invoice. */
+        PayableInvoice: {
+            seller: string;
+            number: string;
+            customer_name: string;
+            status: components["schemas"]["PayableInvoiceStatusEnum"];
+            currency: string;
+            total_minor: number;
+            /** Format: date */
+            due_on: string;
+            lines: components["schemas"]["InvoiceLine"][];
+            readonly can_pay: boolean;
+        };
+        /**
+         * @description * `open` - open
+         *     * `paid` - paid
+         *     * `void` - void
+         * @enum {string}
+         */
+        PayableInvoiceStatusEnum: "open" | "paid" | "void";
+        Payment: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly method: components["schemas"]["MethodEnum"];
+            readonly status: components["schemas"]["PaymentStatusEnum"];
+            readonly reference: string;
+            readonly amount_minor: number;
+            /** @description Kept by the payment provider. */
+            readonly fee_minor: number;
+            /** @description Arrived when the invoice was already paid or void, so it is owed back. */
+            readonly is_extra: boolean;
+            /** Format: date-time */
+            readonly paid_at: string | null;
+            /** @description Adds up refunds already loaded, so a list of invoices needs no extra queries. */
+            readonly refundable_minor: number;
+            refunds: components["schemas"]["Refund"][];
+        };
+        /**
+         * @description * `pending` - Not finished
+         *     * `succeeded` - Received
+         *     * `failed` - Not completed
+         *     * `review` - Needs checking
+         * @enum {string}
+         */
+        PaymentStatusEnum: "pending" | "succeeded" | "failed" | "review";
         Plan: {
             /** Format: uuid */
             readonly id: string;
@@ -708,12 +931,42 @@ export interface components {
             /** @default 0 */
             trial_days: number;
         };
+        Refund: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly amount_minor: number;
+            readonly reason: string;
+            readonly status: components["schemas"]["RefundStatusEnum"];
+            readonly provider_note: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `pending` - On its way
+         *     * `attention` - Needs help in Paystack
+         *     * `processed` - Refunded
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        RefundStatusEnum: "pending" | "attention" | "processed" | "failed";
         RegisterRequest: {
             name: string;
             /** Format: email */
             email: string;
             password: string;
             workspace_name: string;
+        };
+        RequestRefundRequest: {
+            /** Format: uuid */
+            payment: string;
+            /**
+             * Format: uuid
+             * @description Make a new one for each refund, and repeat it on a retry.
+             */
+            request_id: string;
+            /** Format: int64 */
+            amount_minor: number;
+            reason: string;
         };
         /**
          * @description * `owner` - Owner
@@ -888,6 +1141,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    pay_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableInvoice"];
+                };
+            };
+        };
+    };
+    pay_check_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableInvoice"];
+                };
+            };
+        };
+    };
+    pay_checkout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checkout"];
+                };
             };
         };
     };
@@ -1139,6 +1455,33 @@ export interface operations {
             };
         };
     };
+    workspaces_invoices_refund_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this invoice. */
+                id: string;
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestRefundRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+        };
+    };
     workspaces_invoices_send_create: {
         parameters: {
             query?: never;
@@ -1181,6 +1524,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Invoice"];
+                };
+            };
+        };
+    };
+    workspaces_ledger_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLedgerEntryList"];
+                };
+            };
+        };
+    };
+    workspaces_ledger_balances_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountBalance"][];
                 };
             };
         };

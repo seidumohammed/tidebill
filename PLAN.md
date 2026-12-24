@@ -4,7 +4,7 @@ Tidebill (working name) lets a business set up plans, subscribe customers, send 
 
 ## Stages
 
-Stages 1 to 3 are done. The live demo was moved forward from stage 6.
+Stages 1 to 4 are done. The live demo was moved forward from stage 6.
 
 | Stage | What gets built | Main skill shown |
 |---|---|---|
@@ -21,8 +21,10 @@ Stages 1 to 3 are done. The live demo was moved forward from stage 6.
 - A plan's price, currency and interval cannot be edited. To change a price, archive the plan and create a new one, so past agreements stay true.
 - Customers and plans are archived, never deleted.
 - Every workspace query goes through one base class. A user who is not a member gets "not found", which does not reveal that the workspace exists.
+- Paystack is asked directly before any payment or refund is recorded.
+- Every movement of money is a balanced ledger entry. Entries are corrected with new ones, never edited.
 - Every change writes an activity entry in the same database transaction.
 
 ## Not planned
 
-Part-month charges when a plan changes, tax calculation by country, storing card details, and a mobile app.
+Spreading yearly payments over twelve months in the ledger, charging saved cards automatically, part-month charges when a plan changes, tax calculation by country, storing card details, and a mobile app.

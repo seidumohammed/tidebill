@@ -1,13 +1,14 @@
 """The demo workspace. Every person and company in it is made up."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+from uuid import uuid4
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from accounts.models import User
-from billing import emails, services
-from billing.models import Customer, Plan
+from billing import emails, payments, services
+from billing.models import Customer, Payment, Plan, Refund
 
 from .models import Membership, Role, Workspace
 from .services import record
@@ -64,6 +65,9 @@ def build_demo(*, password=None, rebuild_after=None):
     if old:
         if rebuild_after is None or timezone.now() - old.created_at < rebuild_after:
             return False
+        with connection.cursor() as cursor:
+            # The database keeps the ledger from being deleted, except in a transaction that asks for it.
+            cursor.execute("SET LOCAL tidebill.allow_ledger_delete = 'on'")
         old.delete()
 
     workspace = Workspace.objects.create(slug=SLUG, name="Brightdesk Software", is_demo=True)
@@ -103,8 +107,31 @@ def _add_billing_history(workspace, *, owner):
             customer, plan = customers.pop(0), plans[len(customers) % len(plans)]
             services.start_subscription(customer=customer, plan=plan, actor=owner, today=day)
         for invoice in workspace.invoices.filter(status="open", issued_on__lte=day - timedelta(days=9)):
-            if invoice.number % 5:
+            if invoice.number % 5 in (1, 2):
                 services.mark_invoice_paid(invoice, actor=owner)
+            elif invoice.number % 5:
+                _pay_online(invoice, day)
         emails.queue_reminders(today=day, invoices=workspace.invoices.all())
     leaving = workspace.subscriptions.filter(status="active").first()
     services.cancel_subscription(leaving, actor=owner)
+
+
+def _pay_online(invoice, day):
+    """What a Paystack payment leaves behind. Nothing here contacts Paystack."""
+    at = timezone.make_aware(datetime.combine(day, time(9, 30)))
+    payment = Payment.objects.create(
+        workspace=invoice.workspace,
+        invoice=invoice,
+        method=Payment.Method.PAYSTACK,
+        amount_minor=invoice.total_minor,
+        currency=invoice.currency,
+    )
+    payments.settle(payment, fee_minor=invoice.total_minor * 195 // 10_000, paid_at=at)
+    if invoice.number == 8:
+        refund = Refund.objects.create(
+            payment=payment,
+            request_id=uuid4(),
+            amount_minor=invoice.total_minor // 2,
+            reason="Service was down for part of the month",
+        )
+        payments.finish_refund(refund, Refund.Status.PROCESSED, at=at + timedelta(days=2))
