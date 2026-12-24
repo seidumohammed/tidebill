@@ -27,8 +27,8 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -47,8 +47,8 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -58,3 +58,37 @@ jobs:
         run: npm run types && git diff --exit-code src/schema.d.ts
       - run: npm test
       - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t tidebill .
+      - name: Start it with live settings and try the demo
+        run: |
+          docker run -d --name app --network host --memory 512m \
+            -e SECRET_KEY=only-for-automated-checks-only-for-automated-checks-123 \
+            -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
+            -e RENDER_EXTERNAL_HOSTNAME=tidebill.example -e BEHIND_PROXY=true \
+            -e SECURE_SSL_REDIRECT=false -e DEMO_ENABLED=true tidebill
+          url=http://127.0.0.1:10000
+          ask() { curl -sf --retry 0 -H 'Host: tidebill.example' -H 'X-Forwarded-Proto: https' "$@"; }
+          for _ in $(seq 60); do ask $url/healthz && break; sleep 1; done
+          ask $url/w/brightdesk/invoices | grep '<div id="root">'
+          script=$(ask $url/ | grep -o '/assets/[^"]*\.js')
+          ask -D - -o /dev/null -H 'Accept-Encoding: gzip' "$url$script" | grep -i -E 'content-encoding: gzip|immutable'
+          token=$(ask -D - $url/api/auth/session/ | grep -i -o 'csrftoken=[^;]*' | cut -d= -f2)
+          ask -X POST -b "csrftoken=$token" -H "X-CSRFToken: $token" \
+            -H 'Origin: https://tidebill.example' $url/api/auth/demo/ | grep '"is_demo":true'
+          test "$(docker exec app id -un)" = app
+      - if: failure()
+        run: docker logs app

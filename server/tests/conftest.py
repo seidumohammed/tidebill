@@ -14,6 +14,8 @@ PASSWORD = "a-long-test-password"
 def fast_and_isolated(settings):
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
     settings.SECURE_SSL_REDIRECT = False
+    settings.REGISTRATION_OPEN = True
+    settings.DEMO_ENABLED = False
     cache.clear()  # Rate limit counters live in the cache.
 
 

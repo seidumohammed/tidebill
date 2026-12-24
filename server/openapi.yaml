@@ -3,6 +3,23 @@ info:
   title: Tidebill API
   version: 0.1.0
 paths:
+  /api/auth/demo/:
+    post:
+      operationId: auth_demo_create
+      description: One-click entry to the demo workspace, with an account that can
+        only look.
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
   /api/auth/register/:
     post:
       operationId: auth_register_create
@@ -1400,7 +1417,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SessionWorkspace'
+        is_demo:
+          type: boolean
+        demo_available:
+          type: boolean
+        registration_open:
+          type: boolean
       required:
+      - demo_available
+      - is_demo
+      - registration_open
       - user
       - workspaces
     SessionWorkspace:

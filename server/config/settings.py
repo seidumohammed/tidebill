@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import environ
+from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -13,6 +14,14 @@ DEBUG = env.bool("DEBUG", default=False)
 SECRET_KEY = env("SECRET_KEY")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+if render_host := env("RENDER_EXTERNAL_HOSTNAME", default=""):  # Set by Render itself.
+    ALLOWED_HOSTS.append(render_host)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{render_host}")
+
+# Each of these opens something to the public, so each is off unless switched on.
+DEMO_ENABLED = env.bool("DEMO_ENABLED", default=False)
+REGISTRATION_OPEN = env.bool("REGISTRATION_OPEN", default=False)
+ADMIN_ENABLED = env.bool("ADMIN_ENABLED", default=DEBUG)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -31,6 +40,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -56,6 +66,7 @@ TEMPLATES = [
 ]
 
 DATABASES = {"default": env.db("DATABASE_URL")}
+DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True  # Lets a pooled database address work too.
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
@@ -76,7 +87,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "config.pagination.Pages",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Counted in process memory for now. Stage 3 moves this to Redis, shared by all processes.
-    "DEFAULT_THROTTLE_RATES": {"sign_in": "10/min", "register": "10/hour"},
+    "DEFAULT_THROTTLE_RATES": {"sign_in": "10/min", "register": "10/hour", "demo": "60/min"},
+    # How many proxies to trust when finding a visitor's address. With 0, visitors behind a proxy share
+    # one limit. Set it only when sure: too high a number lets anyone dodge the limits.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Tidebill API",
@@ -95,6 +109,26 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# On a live server Django also serves the built interface, so everything shares one address.
+FRONTEND_DIST = env.path("FRONTEND_DIST", default=str(BASE_DIR.parent / "web" / "dist"))
+if Path(FRONTEND_DIST).is_dir():
+    WHITENOISE_ROOT = str(FRONTEND_DIST)
+
+
+def WHITENOISE_IMMUTABLE_FILE_TEST(path, url):  # noqa: N802
+    return url.startswith("/assets/")  # Vite puts a hash of the contents in these names.
+
+
+# The browser runs only our own scripts and talks only to our own server.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "img-src": [CSP.SELF, "data:"],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 if not DEBUG:
@@ -103,3 +137,13 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# Without this, Django writes errors nowhere when DEBUG is off.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "{levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+}
