@@ -6,6 +6,7 @@ export type Customer = components["schemas"]["Customer"];
 export type Plan = components["schemas"]["Plan"];
 export type Subscription = components["schemas"]["Subscription"];
 export type Invoice = components["schemas"]["Invoice"];
+export type InvoiceEmail = Invoice["emails"][number];
 export type PlanInput = components["schemas"]["PlanRequest"];
 export type CustomerInput = components["schemas"]["CustomerRequest"];
 export type Status = "active" | "archived";

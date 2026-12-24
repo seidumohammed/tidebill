@@ -140,3 +140,7 @@ table.lines tfoot th { font-size: 1rem; color: inherit; }
   .figures div:nth-child(odd) { border-left: 0; padding-left: 0; }
   .figures div:nth-child(n + 3) { border-top: 1px solid var(--line); }
 }
+.emails { display: grid; gap: 0.6rem; justify-items: start; }
+.emails ul { list-style: none; margin: 0; padding: 0; width: 100%; }
+.emails li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.1rem 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.emails .bad { color: var(--bad); font-weight: 600; }

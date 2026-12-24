@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Customer, Invoice, InvoiceLine, Plan, Subscription
+from .models import Customer, Email, Invoice, InvoiceLine, Plan, Subscription
 
 
 @admin.register(Customer)
@@ -49,3 +49,10 @@ class InvoiceAdmin(ReadOnly, admin.ModelAdmin):
     list_filter = ["status"]
     list_select_related = ["workspace"]
     inlines = [InvoiceLineInline]
+
+
+@admin.register(Email)
+class EmailAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ["to", "kind", "invoice", "status", "attempts", "last_error", "created_at"]
+    list_filter = ["status", "kind"]
+    list_select_related = ["invoice"]

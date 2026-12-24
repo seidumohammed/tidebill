@@ -17,6 +17,7 @@ jobs:
     env:
       SECRET_KEY: only-for-automated-checks
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/tidebill
+      TEST_REDIS_URL: redis://127.0.0.1:6379/0
     services:
       postgres:
         image: postgres:16
@@ -26,6 +27,12 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -70,6 +77,12 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t tidebill .
@@ -90,5 +103,14 @@ jobs:
           ask -X POST -b "csrftoken=$token" -H "X-CSRFToken: $token" \
             -H 'Origin: https://tidebill.example' $url/api/auth/demo/ | grep '"is_demo":true'
           test "$(docker exec app id -un)" = app
+      - name: Start a worker from the same image and wait for a scheduled job
+        run: |
+          docker run -d --name worker --network host --memory 512m \
+            -e SECRET_KEY=only-for-automated-checks-only-for-automated-checks-123 \
+            -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
+            -e REDIS_URL=redis://127.0.0.1:6379/0 tidebill \
+            celery -A config worker --beat --concurrency 1 --schedule /tmp/beat --loglevel INFO
+          for _ in $(seq 90); do docker logs worker 2>&1 | grep 'send_emails.*succeeded' && exit 0; sleep 1; done
+          exit 1
       - if: failure()
-        run: docker logs app
+        run: docker logs app; docker logs worker

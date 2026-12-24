@@ -32,7 +32,8 @@ Then add the address to the README, the repository's About box, your CV and Link
 ## What to expect on the free plan
 
 - The app sleeps after 15 minutes without visitors, and the next visit takes about a minute. Open it yourself just before an interview.
-- Billing runs when the app wakes, not at a fixed time. Stage 3 adds a proper schedule.
+- Billing jobs run when the app wakes, not on a schedule. The schedule needs Redis and a second, always-on process running `celery -A config worker --beat --schedule /tmp/beat`, which the free plan does not include.
+- The demo workspace never sends email. Its invoices show which emails would have gone out.
 - The demo is rebuilt when it is more than a week old, the next time the app starts.
 - There are no automatic alerts when something breaks. Errors are in Render's **Logs** tab.
 
@@ -43,6 +44,8 @@ Then add the address to the README, the repository's About box, your CV and Link
 | `DEMO_ENABLED` | true | Shows the one-click, view-only demo |
 | `REGISTRATION_OPEN` | false | Strangers cannot create accounts or store personal data |
 | `ADMIN_ENABLED` | false | Hides Django's admin site |
+| `EMAIL_URL` | not set | No email is sent. Free Render apps cannot use the usual mail ports |
+| `REDIS_URL` | not set | Rate limits are counted in the app's memory, which is enough for one process |
 | `NUM_PROXIES` | not set | All visitors share the sign-in and demo limits. Render does not document how it reports visitor addresses, so a guess could let someone dodge the limits |
 
 ## Updating and undoing

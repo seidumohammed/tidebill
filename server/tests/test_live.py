@@ -74,6 +74,7 @@ def test_a_demo_visitor_cannot_change_anything(live_demo):
         ("post", f"subscriptions/{subscription.pk}/change-plan/"),
         ("post", f"invoices/{invoice.pk}/mark-paid/"),
         ("post", f"invoices/{invoice.pk}/void/"),
+        ("post", f"invoices/{invoice.pk}/send/"),
     ]
     for method, path in attempts:
         assert getattr(client, method)(base + path, {}, format="json").status_code == 403, path

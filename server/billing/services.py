@@ -6,7 +6,7 @@ workspace counter, which rules out deadlocks.
 """
 
 import logging
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import F
@@ -16,7 +16,9 @@ from workspaces.models import Workspace
 from workspaces.services import record
 
 from .dates import next_period_end
-from .models import Customer, Invoice, InvoiceLine, Subscription
+from .emails import queue_email
+from .formats import format_day
+from .models import Customer, Email, Invoice, InvoiceLine, Subscription
 
 logger = logging.getLogger(__name__)
 PAYMENT_TERMS = timedelta(days=14)
@@ -25,10 +27,6 @@ Status = Subscription.Status
 
 class BillingError(Exception):
     """The request is well formed but not allowed in the record's current state."""
-
-
-def _day(value: date) -> str:
-    return f"{value.day} {value:%b %Y}"
 
 
 # Invoices
@@ -62,11 +60,12 @@ def _issue_invoice(subscription, *, actor, today):
     )
     InvoiceLine.objects.create(
         invoice=invoice,
-        description=f"{plan.name}, {_day(start)} to {_day(end - timedelta(days=1))}",
+        description=f"{plan.name}, {format_day(start)} to {format_day(end - timedelta(days=1))}",
         unit_amount_minor=plan.amount_minor,
         amount_minor=plan.amount_minor,
     )
     record(subscription.workspace, actor, "invoice.issued", f"{invoice} to {invoice.customer_name}")
+    queue_email(invoice, Email.Kind.INVOICE, to=invoice.customer_email)
     return invoice
 
 
@@ -90,6 +89,19 @@ def mark_invoice_paid(invoice, *, actor):
 
 def void_invoice(invoice, *, actor):
     return _close_invoice(invoice, actor=actor, status=Invoice.Status.VOID, verb="voided")
+
+
+@transaction.atomic
+def send_invoice_copy(invoice, *, actor):
+    """Email the invoice again, to the customer's current address."""
+    invoice = Invoice.objects.select_for_update(no_key=True).get(pk=invoice.pk)
+    if invoice.status == Invoice.Status.VOID:
+        raise BillingError("This invoice is void, so it cannot be sent.")
+    if invoice.emails.filter(status=Email.Status.QUEUED).exists():
+        raise BillingError("An email for this invoice is already waiting to be sent.")
+    email = queue_email(invoice, Email.Kind.COPY, to=invoice.customer.email)
+    record(invoice.workspace, actor, "invoice.requested_copy_of", invoice)
+    return email
 
 
 # Subscriptions

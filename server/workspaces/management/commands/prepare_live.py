@@ -2,9 +2,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.management import call_command
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
-from billing.services import renew_due_subscriptions
 from workspaces.demo import build_demo
 
 
@@ -17,6 +16,8 @@ class Command(BaseCommand):
         if settings.DEMO_ENABLED:
             built = build_demo(rebuild_after=timedelta(days=7))
             self.stdout.write("Demo workspace built." if built else "Demo workspace is up to date.")
-        # A free server has no scheduler, so billing catches up whenever the server wakes.
-        renewed, failed = renew_due_subscriptions()
-        self.stdout.write(f"Billing: {renewed} processed, {failed} failed.")
+        # A free server has no worker, so the jobs catch up whenever the server wakes.
+        try:
+            call_command("run_billing")
+        except CommandError as error:
+            self.stderr.write(str(error))  # One failed email must not keep the site offline.

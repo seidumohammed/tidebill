@@ -1,7 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Customer, Invoice, InvoiceLine, Plan, Subscription
+from .models import Customer, Email, Invoice, InvoiceLine, Plan, Subscription
 
 MAX_AMOUNT_MINOR = 100_000_000_00
 
@@ -101,9 +101,16 @@ class InvoiceLineSerializer(serializers.ModelSerializer):
         fields = ["id", "description", "quantity", "unit_amount_minor", "amount_minor"]
 
 
+class EmailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Email
+        fields = ["id", "kind", "to", "status", "created_at", "sent_at"]
+
+
 class InvoiceSerializer(serializers.ModelSerializer):
     number = serializers.CharField(source="label")
     lines = InvoiceLineSerializer(many=True)
+    emails = EmailSerializer(many=True)
     is_overdue = serializers.SerializerMethodField()
 
     class Meta:
@@ -121,6 +128,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "due_on",
             "paid_at",
             "lines",
+            "emails",
         ]
 
     def get_is_overdue(self, invoice) -> bool:
