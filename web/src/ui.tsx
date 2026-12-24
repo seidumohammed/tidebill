@@ -1,0 +1,73 @@
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { ApiError } from "./api";
+
+export const fieldErrors = (error: unknown) => (error instanceof ApiError ? error.fields : {});
+
+export function ErrorNote({ error, known = [] }: { error: unknown; known?: string[] }) {
+  if (!error) return null;
+  if (error instanceof ApiError && !error.fields.detail && Object.keys(error.fields).every((k) => known.includes(k)))
+    return null; // Already shown beside the field.
+  const text = error instanceof ApiError ? error.message : "Could not reach the server. Check your connection.";
+  return (
+    <p className="note error" role="alert">
+      {text}
+    </p>
+  );
+}
+
+type FieldProps = {
+  label: string;
+  error?: string;
+  hint?: string;
+  children: (props: { id: string; "aria-invalid": boolean; "aria-describedby"?: string }) => ReactNode;
+};
+
+export function Field({ label, error, hint, children }: FieldProps) {
+  const id = useId();
+  const message = error ?? hint;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children({ id, "aria-invalid": !!error, "aria-describedby": message ? `${id}-note` : undefined })}
+      {message && (
+        <small id={`${id}-note`} className={error ? "bad" : undefined}>
+          {message}
+        </small>
+      )}
+    </div>
+  );
+}
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    dialog?.querySelector<HTMLElement>("input, select, textarea")?.focus(); // Not the close button.
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog ref={ref} aria-labelledby={titleId} onCancel={(e) => (e.preventDefault(), onClose())}>
+      <header>
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" className="icon" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+
+export function StatusTabs<T extends string>(props: { value: T; options: readonly T[]; onChange: (value: T) => void }) {
+  return (
+    <div className="tabs" role="group" aria-label="Show">
+      {props.options.map((option) => (
+        <button key={option} type="button" aria-pressed={option === props.value} onClick={() => props.onChange(option)}>
+          {option[0]!.toUpperCase() + option.slice(1)}
+        </button>
+      ))}
+    </div>
+  );
+}

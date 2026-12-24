@@ -1,0 +1,52 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework import serializers
+
+from workspaces.models import Membership
+
+from .models import User
+
+
+class UserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "email", "name"]
+
+
+class SessionWorkspaceSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source="workspace.name")
+    slug = serializers.CharField(source="workspace.slug")
+
+    class Meta:
+        model = Membership
+        fields = ["name", "slug", "role"]
+
+
+class SessionSerializer(serializers.Serializer):
+    user = UserSerializer(allow_null=True)
+    workspaces = SessionWorkspaceSerializer(many=True)
+
+
+class SignInSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(trim_whitespace=False)
+
+
+class RegisterSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
+    email = serializers.EmailField()
+    password = serializers.CharField(trim_whitespace=False, max_length=128)
+    workspace_name = serializers.CharField(max_length=80)
+
+    def validate_email(self, value):
+        value = value.lower()
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return value
+
+    def validate(self, data):
+        try:
+            validate_password(data["password"], User(email=data["email"], name=data["name"]))
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": error.messages}) from error
+        return data

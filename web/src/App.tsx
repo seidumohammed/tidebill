@@ -1,0 +1,92 @@
+import { useMutation } from "@tanstack/react-query";
+import { Navigate, NavLink, Outlet, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { client, unwrap, type Session } from "./api";
+import { Customers } from "./pages/Customers";
+import { Overview } from "./pages/Overview";
+import { Plans } from "./pages/Plans";
+import { Register, SignIn } from "./pages/Welcome";
+import { useSession, useSetSession } from "./session";
+import { ErrorNote } from "./ui";
+
+export function App() {
+  const session = useSession();
+  if (session.isPending) return <p className="center muted">Loading…</p>;
+  if (session.isError)
+    return (
+      <div className="center">
+        <ErrorNote error={session.error} />
+        <button onClick={() => session.refetch()}>Try again</button>
+      </div>
+    );
+  if (!session.data.user)
+    return (
+      <Routes>
+        <Route path="/register" element={<Register />} />
+        <Route path="*" element={<SignIn />} />
+      </Routes>
+    );
+  const first = session.data.workspaces[0];
+  if (!first) return <p className="center">Your account does not belong to a workspace yet.</p>;
+  return (
+    <Routes>
+      <Route path="/w/:slug" element={<Shell session={session.data} />}>
+        <Route index element={<Overview />} />
+        <Route path="customers" element={<Customers />} />
+        <Route path="plans" element={<Plans />} />
+      </Route>
+      <Route path="*" element={<Navigate to={`/w/${first.slug}`} replace />} />
+    </Routes>
+  );
+}
+
+function Shell({ session }: { session: Session }) {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const setSession = useSetSession();
+  const signOut = useMutation({
+    mutationFn: () => unwrap(client.POST("/api/auth/sign-out/")),
+    onSuccess: () => setSession({ user: null, workspaces: [] }),
+  });
+  const workspace = session.workspaces.find((item) => item.slug === slug);
+  if (!workspace) return <Navigate to="/" replace />;
+  return (
+    <div className="shell">
+      <aside>
+        <p className="brand">
+          <img src="/icon.svg" alt="" width="28" height="28" /> Tidebill
+        </p>
+        {session.workspaces.length > 1 ? (
+          <select aria-label="Workspace" value={slug} onChange={(e) => navigate(`/w/${e.target.value}`)}>
+            {session.workspaces.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <p className="workspace">{workspace.name}</p>
+        )}
+        <nav aria-label="Main">
+          <NavLink to={`/w/${slug}`} end>
+            Overview
+          </NavLink>
+          <NavLink to={`/w/${slug}/customers`}>Customers</NavLink>
+          <NavLink to={`/w/${slug}/plans`}>Plans</NavLink>
+        </nav>
+        <div className="person">
+          <span>
+            {session.user?.name}
+            <small>{workspace.role}</small>
+          </span>
+          <button onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+            Sign out
+          </button>
+        </div>
+      </aside>
+      <main key={slug}>
+        <ErrorNote error={signOut.error} />
+        <Outlet context={workspace} />
+      </main>
+    </div>
+  );
+}

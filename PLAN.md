@@ -1,0 +1,26 @@
+# Tidebill: subscription billing platform
+
+Tidebill (working name) lets a business set up plans, subscribe customers, send invoices and track recurring revenue. Many businesses share one installation, and none can see another's data.
+
+## Stages
+
+| Stage | What gets built | Main skill shown |
+|---|---|---|
+| 1 | Sign-in, workspaces, roles, customers, plans, activity log, React interface, tests, CI | Multi-tenant design, permissions, API design |
+| 2 | Subscriptions, trials, plan changes, cancellation, invoices with fixed line items and gapless numbers | State machines, transactions, row locking, date handling |
+| 3 | Celery and Redis: renewals, overdue reminders, PDF invoices, email | Background jobs that are safe to run twice |
+| 4 | Payments through a provider's test mode, signed webhooks, refunds, double-entry ledger | Idempotency, reconciliation, financial correctness |
+| 5 | Revenue dashboard: monthly recurring revenue, churn, revenue by plan, CSV export | SQL aggregation, query tuning, charts |
+| 6 | Team invitations, API keys, rate limits, error tracking, deployment, demo account, case study | Security and running software in production |
+
+## Rules that hold in every stage
+
+- Money is stored as whole numbers in the smallest unit (pesewas, cents) with a currency beside it. Floats are never used.
+- A plan's price, currency and interval cannot be edited. To change a price, archive the plan and create a new one, so past agreements stay true.
+- Customers and plans are archived, never deleted.
+- Every workspace query goes through one base class. A user who is not a member gets "not found", which does not reveal that the workspace exists.
+- Every change writes an activity entry in the same database transaction.
+
+## Not planned
+
+Tax calculation by country, storing card details, and a mobile app.

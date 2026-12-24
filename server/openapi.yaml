@@ -1,0 +1,921 @@
+openapi: 3.0.3
+info:
+  title: Tidebill API
+  version: 0.1.0
+paths:
+  /api/auth/register/:
+    post:
+      operationId: auth_register_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/auth/session/:
+    get:
+      operationId: auth_session_retrieve
+      description: Who is signed in. Also hands the browser its CSRF cookie.
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/auth/sign-in/:
+    post:
+      operationId: auth_sign_in_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/auth/sign-out/:
+    post:
+      operationId: auth_sign_out_create
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/workspaces/{workspace_slug}/customers/:
+    get:
+      operationId: workspaces_customers_list
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - all
+          - archived
+          default: active
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerList'
+          description: ''
+    post:
+      operationId: workspaces_customers_create
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/workspaces/{workspace_slug}/customers/{id}/:
+    get:
+      operationId: workspaces_customers_retrieve
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+    patch:
+      operationId: workspaces_customers_partial_update
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/workspaces/{workspace_slug}/customers/{id}/archive/:
+    post:
+      operationId: workspaces_customers_archive_create
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/workspaces/{workspace_slug}/customers/{id}/restore/:
+    post:
+      operationId: workspaces_customers_restore_create
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/workspaces/{workspace_slug}/members/:
+    get:
+      operationId: workspaces_members_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMemberList'
+          description: ''
+  /api/workspaces/{workspace_slug}/overview/:
+    get:
+      operationId: workspaces_overview_retrieve
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+          description: ''
+  /api/workspaces/{workspace_slug}/plans/:
+    get:
+      operationId: workspaces_plans_list
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - all
+          - archived
+          default: active
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPlanList'
+          description: ''
+    post:
+      operationId: workspaces_plans_create
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+  /api/workspaces/{workspace_slug}/plans/{id}/:
+    get:
+      operationId: workspaces_plans_retrieve
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this plan.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+    patch:
+      operationId: workspaces_plans_partial_update
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this plan.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlanRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+  /api/workspaces/{workspace_slug}/plans/{id}/archive/:
+    post:
+      operationId: workspaces_plans_archive_create
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this plan.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+  /api/workspaces/{workspace_slug}/plans/{id}/restore/:
+    post:
+      operationId: workspaces_plans_restore_create
+      description: List, create, read, change, archive and restore. There is deliberately
+        no delete.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this plan.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+components:
+  schemas:
+    Activity:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        actor_name:
+          type: string
+          default: Deleted user
+        action:
+          type: string
+          maxLength: 60
+        subject:
+          type: string
+          maxLength: 200
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - created_at
+      - id
+      - subject
+    CurrencyEnum:
+      enum:
+      - GHS
+      - USD
+      - EUR
+      - GBP
+      - NGN
+      - KES
+      type: string
+      description: |-
+        * `GHS` - Ghanaian cedi
+        * `USD` - US dollar
+        * `EUR` - Euro
+        * `GBP` - Pound sterling
+        * `NGN` - Nigerian naira
+        * `KES` - Kenyan shilling
+    Customer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        company:
+          type: string
+          maxLength: 120
+        notes:
+          type: string
+          maxLength: 1000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - archived_at
+      - created_at
+      - email
+      - id
+      - name
+    CustomerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        company:
+          type: string
+          maxLength: 120
+        notes:
+          type: string
+          maxLength: 1000
+      required:
+      - email
+      - name
+    IntervalEnum:
+      enum:
+      - month
+      - year
+      type: string
+      description: |-
+        * `month` - Monthly
+        * `year` - Yearly
+    Member:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - email
+      - id
+      - name
+      - role
+    Overview:
+      type: object
+      properties:
+        active_customers:
+          type: integer
+        archived_customers:
+          type: integer
+        active_plans:
+          type: integer
+        recent_activity:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+      required:
+      - active_customers
+      - active_plans
+      - archived_customers
+      - recent_activity
+    PaginatedCustomerList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Customer'
+    PaginatedMemberList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+    PaginatedPlanList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Plan'
+    PatchedCustomerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        company:
+          type: string
+          maxLength: 120
+        notes:
+          type: string
+          maxLength: 1000
+    PatchedPlanRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 200
+        amount_minor:
+          type: integer
+          maximum: 10000000000
+          minimum: 1
+          format: int64
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
+        interval:
+          $ref: '#/components/schemas/IntervalEnum'
+        trial_days:
+          type: integer
+          maximum: 90
+          minimum: 0
+          default: 0
+    Plan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 200
+        amount_minor:
+          type: integer
+          maximum: 10000000000
+          minimum: 1
+          format: int64
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
+        interval:
+          $ref: '#/components/schemas/IntervalEnum'
+        trial_days:
+          type: integer
+          maximum: 90
+          minimum: 0
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - amount_minor
+      - archived_at
+      - created_at
+      - currency
+      - id
+      - interval
+      - name
+    PlanRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 200
+        amount_minor:
+          type: integer
+          maximum: 10000000000
+          minimum: 1
+          format: int64
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
+        interval:
+          $ref: '#/components/schemas/IntervalEnum'
+        trial_days:
+          type: integer
+          maximum: 90
+          minimum: 0
+          default: 0
+      required:
+      - amount_minor
+      - currency
+      - interval
+      - name
+    RegisterRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+        workspace_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - email
+      - name
+      - password
+      - workspace_name
+    RoleEnum:
+      enum:
+      - owner
+      - manager
+      - viewer
+      type: string
+      description: |-
+        * `owner` - Owner
+        * `manager` - Manager
+        * `viewer` - Viewer
+    Session:
+      type: object
+      properties:
+        user:
+          allOf:
+          - $ref: '#/components/schemas/User'
+          nullable: true
+        workspaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionWorkspace'
+      required:
+      - user
+      - workspaces
+    SessionWorkspace:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - name
+      - role
+      - slug
+    SignInRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        name:
+          type: string
+          maxLength: 120
+      required:
+      - email
+      - id
+      - name
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
