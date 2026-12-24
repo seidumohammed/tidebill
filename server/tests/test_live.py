@@ -75,6 +75,7 @@ def test_a_demo_visitor_cannot_change_anything(live_demo):
         ("post", f"invoices/{invoice.pk}/mark-paid/"),
         ("post", f"invoices/{invoice.pk}/void/"),
         ("post", f"invoices/{invoice.pk}/send/"),
+        ("post", f"invoices/{invoice.pk}/refund/"),
     ]
     for method, path in attempts:
         assert getattr(client, method)(base + path, {}, format="json").status_code == 403, path
@@ -149,3 +150,14 @@ def test_the_interface_is_served_for_its_own_addresses_only(client, settings, tm
 def test_the_health_check_does_not_touch_the_database(client, django_assert_num_queries):
     with django_assert_num_queries(0):
         assert client.get("/healthz").content == b"ok"
+
+
+def test_the_demo_shows_payments_without_contacting_paystack(live_demo, paystack):
+    from billing import ledger
+    from billing.models import Payment, Refund
+    from workspaces.models import Workspace
+
+    assert Payment.objects.filter(method="paystack", status="succeeded").exists()
+    assert Refund.objects.get().status == "processed"
+    assert ledger.problems(Workspace.objects.get(is_demo=True)) == []
+    assert paystack.calls == []

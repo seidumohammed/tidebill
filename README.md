@@ -1,10 +1,10 @@
 # Tidebill
 
-A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices, and emails customers for it. Payments and revenue reports come in the next stages, listed in [PLAN.md](PLAN.md).
+A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices, emails customers for it and takes payments through Paystack's test mode. Revenue reports come next, as listed in [PLAN.md](PLAN.md).
 
 **Built with:** Django 6.1, Django REST Framework, PostgreSQL 16, Celery, Redis, React 19, TypeScript, TanStack Query.
 
-## What works now (stages 1 to 3)
+## What works now (stages 1 to 4)
 
 - Registration and sign-in with secure session cookies, CSRF protection and rate limits
 - Separate workspaces, with owner, manager and viewer roles
@@ -15,6 +15,10 @@ A subscription billing platform for small software businesses. Each business get
 - Scheduled jobs for renewals, reminders and email, safe to run twice or in two places at once
 - PDF invoices, emailed when issued, with reminders 1, 7 and 14 days after the due date
 - Failed emails are tried again with longer waits, and each invoice shows what was sent
+- A payment page for each invoice that customers open from a private link, without an account
+- Full and part refunds, protected against double clicks and lost connections
+- Signed webhooks, and a job that asks Paystack about anything that is still unfinished
+- A double-entry ledger, with a command that compares it with the invoices
 - A log of who changed what
 - A one-click demo that can look at everything and change nothing
 - API documentation generated from the code, at `/api/docs/`
@@ -35,6 +39,11 @@ A subscription billing platform for small software businesses. Each business get
 | Emails are saved with the invoice and sent later by a job | A crash or a mail failure cannot lose one, or send one for an invoice that was undone |
 | Jobs look in the database for work, instead of being told what to do | An extra run does nothing, and a missed run is caught up |
 | PDFs are made on request | Invoice details never change, so there is nothing to store |
+| A webhook or a returning browser only triggers a question to Paystack | Paystack's own answer is saved, so a forged, late, repeated or missing message does no harm |
+| A refund is saved before it is sent, with a fixed reference | If the answer is lost, trying again finds the first refund instead of making a second |
+| A second payment is recorded as owed to the customer | The money is real, so hiding or refusing it would make the books wrong |
+| The database refuses unbalanced, changed or deleted ledger entries | The rule holds even for someone working directly in the database |
+| The app does not start with a live Paystack key | This is a demonstration and must never take real money |
 | Django serves the built interface | One address, so cookies stay simple and there is one thing to deploy |
 | Session cookies, not tokens in browser storage | Scripts on the page cannot read the session cookie |
 | TypeScript types are generated from the API | A changed field breaks the build, not the live page |
@@ -69,6 +78,10 @@ Without Redis on your computer, `python scripts/dev_redis.py` starts a stand-in 
 
 To send real email, set `EMAIL_URL`, for example `smtp+tls://user:password@mail.example.com:587`, and `DEFAULT_FROM_EMAIL`.
 
+To try payments without a Paystack account, uncomment the two `PAYSTACK` lines in `.env`, restart the API and run `python scripts/fake_paystack.py` in another terminal. It shows a stand-in payment page and sends signed webhooks. `run_billing` or a worker processes them. Demo invoices cannot be paid, so register your own account and use a GHS, KES, NGN or USD plan.
+
+To use Paystack's own test mode, set `PAYSTACK_SECRET_KEY` to a test key and leave out `PAYSTACK_URL`. Which currencies work depends on the country of the Paystack account.
+
 In a second terminal:
 
 ```
@@ -97,6 +110,7 @@ cd server
 pytest
 ruff check .
 python manage.py spectacular --file openapi.yaml --validate
+python manage.py check_ledger
 
 cd ../web
 npm run types

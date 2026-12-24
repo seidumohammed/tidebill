@@ -221,6 +221,186 @@ class Invoice(models.Model):
         return f"INV-{self.number:05}"
 
 
+def _payment_reference():
+    return f"tb-{uuid.uuid4().hex}"
+
+
+def _refund_reference():
+    return f"rf-{uuid.uuid4().hex}"
+
+
+class Payment(models.Model):
+    """Money for an invoice: one try at paying online, or a payment recorded by hand. See billing.payments."""
+
+    class Method(models.TextChoices):
+        PAYSTACK = "paystack", "Paystack"
+        MANUAL = "manual", "Recorded by hand"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Not finished"
+        SUCCEEDED = "succeeded", "Received"
+        FAILED = "failed", "Not completed"
+        REVIEW = "review", "Needs checking"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="payments")
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="payments")
+    reference = models.CharField(max_length=60, unique=True, default=_payment_reference)
+    method = models.CharField(max_length=8, choices=Method)
+    status = models.CharField(max_length=9, choices=Status, default=Status.PENDING)
+    amount_minor = models.PositiveBigIntegerField()
+    fee_minor = models.PositiveBigIntegerField(default=0, help_text="Kept by the payment provider.")
+    currency = models.CharField(max_length=3, choices=Currency)
+    is_extra = models.BooleanField(
+        default=False, help_text="Arrived when the invoice was already paid or void, so it is owed back."
+    )
+    checkout_url = models.URLField(max_length=500, blank=True)
+    provider_id = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount_minor__gt=0), name="payment_amount_positive"),
+            models.CheckConstraint(
+                condition=models.Q(fee_minor__lte=models.F("amount_minor")), name="payment_fee_within_amount"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status="succeeded", paid_at__isnull=False)
+                | (~models.Q(status="succeeded") & models.Q(paid_at__isnull=True)),
+                name="payment_paid_at_only_if_received",
+            ),
+            # Paying twice is possible, but only one payment can settle the invoice.
+            models.UniqueConstraint(
+                fields=["invoice"],
+                condition=models.Q(status="succeeded", is_extra=False),
+                name="one_payment_settles_an_invoice",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["created_at"], condition=models.Q(status="pending"), name="payment_unfinished"
+            ),
+        ]
+
+    def __str__(self):
+        return self.reference
+
+    def reserved_minor(self):
+        """Refunded, or on its way back. A failed refund frees its amount again."""
+        live = self.refunds.exclude(status=Refund.Status.FAILED)
+        return live.aggregate(total=models.Sum("amount_minor"))["total"] or 0
+
+
+class Refund(models.Model):
+    """Money sent back to a customer, in full or in part."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "On its way"
+        ATTENTION = "attention", "Needs help in Paystack"
+        PROCESSED = "processed", "Refunded"
+        FAILED = "failed", "Failed"
+
+    FINISHED = (Status.PROCESSED, Status.FAILED)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name="refunds")
+    request_id = models.UUIDField(unique=True, help_text="Made by the browser, so a repeat is recognised.")
+    reference = models.CharField(max_length=60, unique=True, default=_refund_reference)
+    amount_minor = models.PositiveBigIntegerField()
+    reason = models.CharField(max_length=200)
+    status = models.CharField(max_length=9, choices=Status, default=Status.PENDING)
+    provider_id = models.CharField(max_length=60, blank=True)
+    provider_note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount_minor__gt=0), name="refund_amount_positive"),
+        ]
+
+    def __str__(self):
+        return self.reference
+
+    @property
+    def is_finished(self):
+        return self.status in self.FINISHED
+
+
+class PaymentEvent(models.Model):
+    """A signed message from the payment provider. It only says where to look, so little of it is kept."""
+
+    name = models.CharField(max_length=60)
+    reference = models.CharField(max_length=100)
+    fingerprint = models.CharField(max_length=64, unique=True)
+    received_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-received_at"]
+        indexes = [
+            models.Index(fields=["received_at"], condition=models.Q(processed_at=None), name="event_waiting"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} {self.reference}"
+
+
+class Account(models.TextChoices):
+    RECEIVABLE = "receivable", "Owed by customers"
+    PAYSTACK = "paystack", "Paystack balance"
+    OUTSIDE = "outside", "Received outside Tidebill"
+    CUSTOMER_CREDIT = "customer_credit", "Owed back to customers"
+    REVENUE = "revenue", "Revenue"
+    REFUNDS = "refunds", "Refunds"
+    FEES = "fees", "Payment fees"
+
+
+class LedgerEntry(models.Model):
+    """One event in the books. The database refuses changes and entries that do not balance."""
+
+    class Kind(models.TextChoices):
+        INVOICE_ISSUED = "invoice_issued", "Invoice issued"
+        INVOICE_VOIDED = "invoice_voided", "Invoice voided"
+        PAYMENT_RECEIVED = "payment_received", "Payment received"
+        PAYMENT_REFUNDED = "payment_refunded", "Payment refunded"
+
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="ledger_entries")
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="ledger_entries")
+    kind = models.CharField(max_length=16, choices=Kind)
+    source = models.CharField(max_length=60, unique=True)
+    currency = models.CharField(max_length=3, choices=Currency)
+    entry_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+        indexes = [models.Index(fields=["workspace", "-id"], name="ledger_recent")]
+        verbose_name_plural = "ledger entries"
+
+    def __str__(self):
+        return f"{self.get_kind_display()}, {self.invoice}"
+
+
+class LedgerPosting(models.Model):
+    entry = models.ForeignKey(LedgerEntry, on_delete=models.CASCADE, related_name="postings")
+    account = models.CharField(max_length=15, choices=Account)
+    amount_minor = models.BigIntegerField(help_text="Debits are positive, credits are negative.")
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(amount_minor=0), name="posting_not_zero"),
+        ]
+
+    def __str__(self):
+        return f"{self.account} {self.amount_minor}"
+
+
 class Email(models.Model):
     """An email about an invoice, saved before it is sent. See billing.emails."""
 

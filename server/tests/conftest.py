@@ -7,6 +7,8 @@ from billing.models import Customer, Plan
 from workspaces.models import Membership, Role
 from workspaces.services import create_workspace
 
+from .fake_paystack import KEY, FakePaystack
+
 PASSWORD = "a-long-test-password"
 
 
@@ -16,6 +18,8 @@ def fast_and_isolated(settings):
     settings.SECURE_SSL_REDIRECT = False
     settings.REGISTRATION_OPEN = True
     settings.DEMO_ENABLED = False
+    settings.PAYSTACK_SECRET_KEY = settings.PAYSTACK_WEBHOOK_SECRET = ""
+    settings.PAYSTACK_URL = "https://api.paystack.co"
     settings.MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}
     cache.clear()  # Rate limit counters live in the cache.
 
@@ -57,3 +61,11 @@ def acme(db):
 @pytest.fixture
 def rival(db):
     return Business("rival")
+
+
+@pytest.fixture
+def paystack(settings, monkeypatch):
+    settings.PAYSTACK_SECRET_KEY = KEY
+    fake = FakePaystack()
+    monkeypatch.setattr("billing.paystack.httpx.request", fake.request)
+    return fake

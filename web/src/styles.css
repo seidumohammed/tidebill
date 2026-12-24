@@ -140,7 +140,19 @@ table.lines tfoot th { font-size: 1rem; color: inherit; }
   .figures div:nth-child(odd) { border-left: 0; padding-left: 0; }
   .figures div:nth-child(n + 3) { border-top: 1px solid var(--line); }
 }
-.emails { display: grid; gap: 0.6rem; justify-items: start; }
-.emails ul { list-style: none; margin: 0; padding: 0; width: 100%; }
-.emails li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.1rem 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
-.emails .bad { color: var(--bad); font-weight: 600; }
+.records { display: grid; gap: 0.6rem; justify-items: start; }
+.records ul { list-style: none; margin: 0; padding: 0; width: 100%; }
+.records li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.1rem 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.records .bad { color: var(--bad); font-weight: 600; }
+.records .wide { flex-basis: 100%; }
+.records li form { padding-block: 0.6rem; }
+.records .refund { flex-basis: 100%; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.1rem 1rem; padding-left: 1rem; }
+.actions.start { justify-content: flex-start; align-items: center; }
+.note.success { background: #d9eee5; color: #0a5a47; }
+button.large { padding: 0.8rem 1.2rem; font-size: 1.05rem; }
+caption { text-align: left; font-weight: 700; padding: 0.9rem 1rem 0.3rem; }
+td[rowspan] { vertical-align: top; }
+tfoot th, tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 700; }
+.pay { max-width: 34rem; margin: clamp(1rem, 8vh, 5rem) auto; padding: clamp(1.2rem, 5vw, 2.5rem); display: grid; gap: 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+@media (max-width: 600px) { .pay { margin: 0; min-height: 100vh; align-content: start; border: 0; border-radius: 0; } }
+tbody + tbody tr:first-child td { border-top: 1px solid var(--line); }

@@ -5,9 +5,14 @@ import { formatDay, formatMoment } from "../dates";
 import { formatMoney } from "../money";
 import { useWorkspace } from "../session";
 import { Dialog, ErrorNote, Pager, StatusTabs } from "../ui";
+import { Payments } from "./Payments";
 
 function StatusBadge({ invoice }: { invoice: Invoice }) {
   if (invoice.is_overdue) return <span className="badge bad">Overdue</span>;
+  if (invoice.refunded_minor > 0)
+    return (
+      <span className="badge warn">{invoice.refunded_minor < invoice.total_minor ? "Part refunded" : "Refunded"}</span>
+    );
   if (invoice.status === "paid") return <span className="badge good">Paid</span>;
   return invoice.status === "void" ? <span className="badge">Void</span> : <span className="badge info">Open</span>;
 }
@@ -176,7 +181,8 @@ function InvoiceDetails({ invoice, onChange, onClose }: DetailsProps) {
             Download PDF
           </a>
         </p>
-        <section className="emails">
+        <Payments invoice={invoice} onChange={onChange} />
+        <section className="records">
           <h3>Emails</h3>
           {invoice.emails.length === 0 && <p className="muted">None yet.</p>}
           <ul>

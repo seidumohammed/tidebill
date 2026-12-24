@@ -103,6 +103,7 @@ jobs:
           ask -X POST -b "csrftoken=$token" -H "X-CSRFToken: $token" \
             -H 'Origin: https://tidebill.example' $url/api/auth/demo/ | grep '"is_demo":true'
           test "$(docker exec app id -un)" = app
+          docker exec app python manage.py check_ledger
       - name: Start a worker from the same image and wait for a scheduled job
         run: |
           docker run -d --name worker --network host --memory 512m \

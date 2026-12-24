@@ -1,8 +1,8 @@
 """Every change to a subscription or invoice happens here.
 
 Each function locks the row it changes, so two people (or a person and the billing job) cannot act on
-the same record at once. Locks are always taken in one order, customer, subscription, invoice, then
-workspace counter, which rules out deadlocks.
+the same record at once. Locks are always taken in one order, customer, subscription, invoice, payment,
+refund, then workspace counter, which rules out deadlocks.
 """
 
 import logging
@@ -15,10 +15,11 @@ from django.utils import timezone
 from workspaces.models import Workspace
 from workspaces.services import record
 
+from . import ledger
 from .dates import next_period_end
 from .emails import queue_email
 from .formats import format_day
-from .models import Customer, Email, Invoice, InvoiceLine, Subscription
+from .models import Customer, Email, Invoice, InvoiceLine, Payment, Subscription
 
 logger = logging.getLogger(__name__)
 PAYMENT_TERMS = timedelta(days=14)
@@ -65,6 +66,7 @@ def _issue_invoice(subscription, *, actor, today):
         amount_minor=plan.amount_minor,
     )
     record(subscription.workspace, actor, "invoice.issued", f"{invoice} to {invoice.customer_name}")
+    ledger.invoice_issued(invoice)
     queue_email(invoice, Email.Kind.INVOICE, to=invoice.customer_email)
     return invoice
 
@@ -79,11 +81,25 @@ def _close_invoice(invoice, *, actor, status, verb):
         invoice.status = status
         invoice.paid_at = timezone.now() if status == Invoice.Status.PAID else None
         invoice.save(update_fields=["status", "paid_at"])
+        if status == Invoice.Status.PAID:
+            payment = Payment.objects.create(
+                workspace=invoice.workspace,
+                invoice=invoice,
+                method=Payment.Method.MANUAL,
+                status=Payment.Status.SUCCEEDED,
+                amount_minor=invoice.total_minor,
+                currency=invoice.currency,
+                paid_at=invoice.paid_at,
+            )
+            ledger.payment_received(payment)
+        else:
+            ledger.invoice_voided(invoice)
         record(invoice.workspace, actor, f"invoice.{verb}", invoice)
     return invoice
 
 
 def mark_invoice_paid(invoice, *, actor):
+    """For money that arrived some other way, such as a bank transfer."""
     return _close_invoice(invoice, actor=actor, status=Invoice.Status.PAID, verb="marked_paid")
 
 

@@ -4,13 +4,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from threading import Barrier
 from time import sleep
+from uuid import uuid4
 
 import pytest
 from django.core import mail
-from django.db import connection
+from django.db import IntegrityError, connection
 from django.utils import timezone
 
-from billing import emails, services
+from billing import emails, ledger, payments, services
 from billing.models import Customer, Email, Invoice, Subscription
 from billing.services import BillingError
 
@@ -121,3 +122,63 @@ def test_reminder_jobs_at_the_same_moment_queue_one_reminder(shop):
     results = at_the_same_moment([emails.queue_reminders] * WORKERS)
     assert sorted(results) == [(0, 0)] * (WORKERS - 1) + [(1, 0)]
     assert Email.objects.filter(kind="reminder_1").count() == 1
+
+
+def online_payment(shop, paystack):
+    subscription = services.start_subscription(customer=shop.customer, plan=shop.plan, actor=shop.owner)
+    invoice = subscription.invoices.get()
+    payments.start_checkout(invoice)
+    payment = invoice.payments.get()
+    paystack.customer_pays(payment)
+    return invoice, payment
+
+
+def test_webhook_browser_and_job_record_a_payment_once(shop, paystack):
+    invoice, payment = online_payment(shop, paystack)
+    results = at_the_same_moment([lambda: payments.check_payment(payment)] * WORKERS)
+    assert sorted(results) == [False] * (WORKERS - 1) + [True]
+    assert invoice.ledger_entries.filter(kind="payment_received").count() == 1
+
+
+def test_paying_online_and_by_hand_together_loses_nothing(shop, paystack):
+    invoice, payment = online_payment(shop, paystack)
+    at_the_same_moment(
+        [
+            lambda: payments.check_payment(payment),
+            lambda: services.mark_invoice_paid(invoice, actor=shop.owner),
+        ]
+    )
+    assert ledger.problems(shop.workspace) == []
+    assert invoice.payments.filter(status="succeeded", is_extra=False).count() == 1
+    payment.refresh_from_db()
+    assert payment.status == "succeeded"  # As the payment, or as an extra one to give back.
+
+
+def test_the_same_money_is_not_refunded_twice(shop, paystack):
+    _, payment = online_payment(shop, paystack)
+    payments.check_payment(payment)
+
+    def refund():
+        return payments.refund_payment(
+            payment, request_id=uuid4(), amount_minor=3000, reason="Late", actor=shop.owner
+        )
+
+    results = at_the_same_moment([refund] * WORKERS)
+    assert sum(isinstance(result, BillingError) for result in results) == WORKERS - 1
+    assert payment.reserved_minor() == 3000
+
+
+def test_impatient_clicks_open_one_checkout(shop, paystack):
+    invoice = services.start_subscription(
+        customer=shop.customer, plan=shop.plan, actor=shop.owner
+    ).invoices.get()
+    at_the_same_moment([lambda: payments.start_checkout(invoice)] * WORKERS)
+    assert invoice.payments.count() == 1
+
+
+def test_an_unbalanced_entry_cannot_be_committed(shop):
+    subscription = services.start_subscription(customer=shop.customer, plan=shop.plan, actor=shop.owner)
+    entry = subscription.invoices.get().ledger_entries.get()
+    with pytest.raises(IntegrityError, match="does not balance"):
+        entry.postings.create(account="revenue", amount_minor=-1)
+    assert entry.postings.count() == 2

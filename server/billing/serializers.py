@@ -1,7 +1,20 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Customer, Email, Invoice, InvoiceLine, Plan, Subscription
+from .models import (
+    Account,
+    Customer,
+    Email,
+    Invoice,
+    InvoiceLine,
+    LedgerEntry,
+    LedgerPosting,
+    Payment,
+    Plan,
+    Refund,
+    Subscription,
+)
+from .payments import can_pay_online, pay_url
 
 MAX_AMOUNT_MINOR = 100_000_000_00
 
@@ -107,10 +120,55 @@ class EmailSerializer(serializers.ModelSerializer):
         fields = ["id", "kind", "to", "status", "created_at", "sent_at"]
 
 
+class RefundSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Refund
+        fields = ["id", "amount_minor", "reason", "status", "provider_note", "created_at"]
+        read_only_fields = fields
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    refunds = RefundSerializer(many=True)
+    refundable_minor = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Payment
+        fields = [
+            "id",
+            "method",
+            "status",
+            "reference",
+            "amount_minor",
+            "fee_minor",
+            "is_extra",
+            "paid_at",
+            "refundable_minor",
+            "refunds",
+        ]
+        read_only_fields = fields
+
+    def get_refundable_minor(self, payment) -> int:
+        """Adds up refunds already loaded, so a list of invoices needs no extra queries."""
+        if payment.method != Payment.Method.PAYSTACK or payment.status != Payment.Status.SUCCEEDED:
+            return 0
+        live = (r.amount_minor for r in payment.refunds.all() if r.status != Refund.Status.FAILED)
+        return payment.amount_minor - sum(live)
+
+
+class RequestRefundSerializer(serializers.Serializer):
+    payment = serializers.UUIDField()
+    request_id = serializers.UUIDField(help_text="Make a new one for each refund, and repeat it on a retry.")
+    amount_minor = serializers.IntegerField(min_value=1, max_value=MAX_AMOUNT_MINOR)
+    reason = serializers.CharField(max_length=200)
+
+
 class InvoiceSerializer(serializers.ModelSerializer):
     number = serializers.CharField(source="label")
     lines = InvoiceLineSerializer(many=True)
     emails = EmailSerializer(many=True)
+    payments = PaymentSerializer(many=True)
+    refunded_minor = serializers.SerializerMethodField()
+    pay_url = serializers.SerializerMethodField()
     is_overdue = serializers.SerializerMethodField()
 
     class Meta:
@@ -129,7 +187,41 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "paid_at",
             "lines",
             "emails",
+            "payments",
+            "refunded_minor",
+            "pay_url",
         ]
 
     def get_is_overdue(self, invoice) -> bool:
         return invoice.status == Invoice.Status.OPEN and invoice.due_on < timezone.localdate()
+
+    def get_refunded_minor(self, invoice) -> int:
+        refunds = (refund for payment in invoice.payments.all() for refund in payment.refunds.all())
+        return sum(r.amount_minor for r in refunds if r.status == Refund.Status.PROCESSED)
+
+    def get_pay_url(self, invoice) -> str | None:
+        """The link to share with the customer, or nothing if the invoice cannot be paid online."""
+        return pay_url(invoice) if can_pay_online(invoice) else None
+
+
+class LedgerPostingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LedgerPosting
+        fields = ["account", "amount_minor"]
+        read_only_fields = fields
+
+
+class LedgerEntrySerializer(serializers.ModelSerializer):
+    invoice = serializers.CharField(source="invoice.label")
+    postings = LedgerPostingSerializer(many=True)
+
+    class Meta:
+        model = LedgerEntry
+        fields = ["id", "kind", "invoice", "currency", "entry_date", "postings"]
+        read_only_fields = fields
+
+
+class AccountBalanceSerializer(serializers.Serializer):
+    currency = serializers.CharField(source="entry__currency")
+    account = serializers.ChoiceField(choices=Account)
+    balance_minor = serializers.IntegerField()

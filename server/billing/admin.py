@@ -1,6 +1,17 @@
 from django.contrib import admin
 
-from .models import Customer, Email, Invoice, InvoiceLine, Plan, Subscription
+from .models import (
+    Customer,
+    Email,
+    Invoice,
+    InvoiceLine,
+    LedgerEntry,
+    LedgerPosting,
+    Payment,
+    Plan,
+    Refund,
+    Subscription,
+)
 
 
 @admin.register(Customer)
@@ -56,3 +67,28 @@ class EmailAdmin(ReadOnly, admin.ModelAdmin):
     list_display = ["to", "kind", "invoice", "status", "attempts", "last_error", "created_at"]
     list_filter = ["status", "kind"]
     list_select_related = ["invoice"]
+
+
+class RefundInline(ReadOnly, admin.TabularInline):
+    model = Refund
+
+
+@admin.register(Payment)
+class PaymentAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ["reference", "invoice", "method", "status", "amount_minor", "currency", "created_at"]
+    list_filter = ["status", "method"]
+    list_select_related = ["invoice"]
+    search_fields = ["reference"]
+    inlines = [RefundInline]
+
+
+class LedgerPostingInline(ReadOnly, admin.TabularInline):
+    model = LedgerPosting
+
+
+@admin.register(LedgerEntry)
+class LedgerEntryAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ["entry_date", "kind", "invoice", "currency", "workspace"]
+    list_filter = ["kind"]
+    list_select_related = ["invoice", "workspace"]
+    inlines = [LedgerPostingInline]

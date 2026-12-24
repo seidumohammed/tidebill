@@ -88,6 +88,72 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/pay/{token}/:
+    get:
+      operationId: pay_retrieve
+      description: No cookies are read here, so there is no session for another site
+        to misuse.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - pay
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayableInvoice'
+          description: ''
+  /api/pay/{token}/check/:
+    post:
+      operationId: pay_check_create
+      description: The customer is back from Paystack. Ask Paystack, not the browser,
+        whether they paid.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - pay
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayableInvoice'
+          description: ''
+  /api/pay/{token}/checkout/:
+    post:
+      operationId: pay_checkout_create
+      description: No cookies are read here, so there is no session for another site
+        to misuse.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - pay
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Checkout'
+          description: ''
   /api/workspaces/{workspace_slug}/customers/:
     get:
       operationId: workspaces_customers_list
@@ -422,6 +488,40 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/workspaces/{workspace_slug}/invoices/{id}/refund/:
+    post:
+      operationId: workspaces_invoices_refund_create
+      description: Send back all or part of an online payment.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestRefundRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
   /api/workspaces/{workspace_slug}/invoices/{id}/send/:
     post:
       operationId: workspaces_invoices_send_create
@@ -478,6 +578,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/workspaces/{workspace_slug}/ledger/:
+    get:
+      operationId: workspaces_ledger_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLedgerEntryList'
+          description: ''
+  /api/workspaces/{workspace_slug}/ledger/balances/:
+    get:
+      operationId: workspaces_ledger_balances_list
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountBalance'
           description: ''
   /api/workspaces/{workspace_slug}/members/:
     get:
@@ -932,6 +1086,37 @@ paths:
           description: ''
 components:
   schemas:
+    AccountBalance:
+      type: object
+      properties:
+        currency:
+          type: string
+        account:
+          $ref: '#/components/schemas/AccountBalanceAccountEnum'
+        balance_minor:
+          type: integer
+      required:
+      - account
+      - balance_minor
+      - currency
+    AccountBalanceAccountEnum:
+      enum:
+      - receivable
+      - paystack
+      - outside
+      - customer_credit
+      - revenue
+      - refunds
+      - fees
+      type: string
+      description: |-
+        * `receivable` - receivable
+        * `paystack` - paystack
+        * `outside` - outside
+        * `customer_credit` - customer_credit
+        * `revenue` - revenue
+        * `refunds` - refunds
+        * `fees` - fees
     Activity:
       type: object
       properties:
@@ -985,6 +1170,14 @@ components:
           format: uuid
       required:
       - plan
+    Checkout:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+      required:
+      - url
     CurrencyEnum:
       enum:
       - GHS
@@ -1065,7 +1258,7 @@ components:
           format: uuid
           readOnly: true
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/EmailKindEnum'
         to:
           type: string
           format: email
@@ -1085,6 +1278,20 @@ components:
       - id
       - kind
       - to
+    EmailKindEnum:
+      enum:
+      - invoice
+      - reminder_1
+      - reminder_7
+      - reminder_14
+      - copy
+      type: string
+      description: |-
+        * `invoice` - Invoice
+        * `reminder_1` - Reminder, 1 day late
+        * `reminder_7` - Reminder, 7 days late
+        * `reminder_14` - Reminder, 14 days late
+        * `copy` - Copy
     EmailStatusEnum:
       enum:
       - queued
@@ -1153,6 +1360,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Email'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+        refunded_minor:
+          type: integer
+          readOnly: true
+        pay_url:
+          type: string
+          nullable: true
+          description: The link to share with the customer, or nothing if the invoice
+            cannot be paid online.
+          readOnly: true
       required:
       - currency
       - customer_email
@@ -1164,6 +1384,9 @@ components:
       - issued_on
       - lines
       - number
+      - pay_url
+      - payments
+      - refunded_minor
       - total_minor
     InvoiceLine:
       type: object
@@ -1203,20 +1426,81 @@ components:
         * `open` - Open
         * `paid` - Paid
         * `void` - Void
-    KindEnum:
-      enum:
+    LedgerEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/LedgerKindEnum'
+          readOnly: true
+        invoice:
+          type: string
+        currency:
+          allOf:
+          - $ref: '#/components/schemas/CurrencyEnum'
+          readOnly: true
+        entry_date:
+          type: string
+          format: date
+          readOnly: true
+        postings:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerPosting'
+      required:
+      - currency
+      - entry_date
+      - id
       - invoice
-      - reminder_1
-      - reminder_7
-      - reminder_14
-      - copy
+      - kind
+      - postings
+    LedgerKindEnum:
+      enum:
+      - invoice_issued
+      - invoice_voided
+      - payment_received
+      - payment_refunded
       type: string
       description: |-
-        * `invoice` - Invoice
-        * `reminder_1` - Reminder, 1 day late
-        * `reminder_7` - Reminder, 7 days late
-        * `reminder_14` - Reminder, 14 days late
-        * `copy` - Copy
+        * `invoice_issued` - Invoice issued
+        * `invoice_voided` - Invoice voided
+        * `payment_received` - Payment received
+        * `payment_refunded` - Payment refunded
+    LedgerPosting:
+      type: object
+      properties:
+        account:
+          allOf:
+          - $ref: '#/components/schemas/LedgerPostingAccountEnum'
+          readOnly: true
+        amount_minor:
+          type: integer
+          readOnly: true
+          description: Debits are positive, credits are negative.
+      required:
+      - account
+      - amount_minor
+    LedgerPostingAccountEnum:
+      enum:
+      - receivable
+      - paystack
+      - outside
+      - customer_credit
+      - revenue
+      - refunds
+      - fees
+      type: string
+      description: |-
+        * `receivable` - Owed by customers
+        * `paystack` - Paystack balance
+        * `outside` - Received outside Tidebill
+        * `customer_credit` - Owed back to customers
+        * `revenue` - Revenue
+        * `refunds` - Refunds
+        * `fees` - Payment fees
     Member:
       type: object
       properties:
@@ -1235,6 +1519,14 @@ components:
       - id
       - name
       - role
+    MethodEnum:
+      enum:
+      - paystack
+      - manual
+      type: string
+      description: |-
+        * `paystack` - Paystack
+        * `manual` - Recorded by hand
     Overview:
       type: object
       properties:
@@ -1307,6 +1599,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Invoice'
+    PaginatedLedgerEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerEntry'
     PaginatedMemberList:
       type: object
       required:
@@ -1418,6 +1733,119 @@ components:
           maximum: 90
           minimum: 0
           default: 0
+    PayableInvoice:
+      type: object
+      description: Only what the customer already has on their invoice.
+      properties:
+        seller:
+          type: string
+        number:
+          type: string
+        customer_name:
+          type: string
+        status:
+          $ref: '#/components/schemas/PayableInvoiceStatusEnum'
+        currency:
+          type: string
+        total_minor:
+          type: integer
+        due_on:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+        can_pay:
+          type: boolean
+          readOnly: true
+      required:
+      - can_pay
+      - currency
+      - customer_name
+      - due_on
+      - lines
+      - number
+      - seller
+      - status
+      - total_minor
+    PayableInvoiceStatusEnum:
+      enum:
+      - open
+      - paid
+      - void
+      type: string
+      description: |-
+        * `open` - open
+        * `paid` - paid
+        * `void` - void
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        method:
+          allOf:
+          - $ref: '#/components/schemas/MethodEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        amount_minor:
+          type: integer
+          readOnly: true
+        fee_minor:
+          type: integer
+          readOnly: true
+          description: Kept by the payment provider.
+        is_extra:
+          type: boolean
+          readOnly: true
+          description: Arrived when the invoice was already paid or void, so it is
+            owed back.
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        refundable_minor:
+          type: integer
+          description: Adds up refunds already loaded, so a list of invoices needs
+            no extra queries.
+          readOnly: true
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Refund'
+      required:
+      - amount_minor
+      - fee_minor
+      - id
+      - is_extra
+      - method
+      - paid_at
+      - reference
+      - refundable_minor
+      - refunds
+      - status
+    PaymentStatusEnum:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      - review
+      type: string
+      description: |-
+        * `pending` - Not finished
+        * `succeeded` - Received
+        * `failed` - Not completed
+        * `review` - Needs checking
     Plan:
       type: object
       properties:
@@ -1491,6 +1919,49 @@ components:
       - currency
       - interval
       - name
+    Refund:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        amount_minor:
+          type: integer
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/RefundStatusEnum'
+          readOnly: true
+        provider_note:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount_minor
+      - created_at
+      - id
+      - provider_note
+      - reason
+      - status
+    RefundStatusEnum:
+      enum:
+      - pending
+      - attention
+      - processed
+      - failed
+      type: string
+      description: |-
+        * `pending` - On its way
+        * `attention` - Needs help in Paystack
+        * `processed` - Refunded
+        * `failed` - Failed
     RegisterRequest:
       type: object
       properties:
@@ -1515,6 +1986,30 @@ components:
       - name
       - password
       - workspace_name
+    RequestRefundRequest:
+      type: object
+      properties:
+        payment:
+          type: string
+          format: uuid
+        request_id:
+          type: string
+          format: uuid
+          description: Make a new one for each refund, and repeat it on a retry.
+        amount_minor:
+          type: integer
+          maximum: 10000000000
+          minimum: 1
+          format: int64
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - amount_minor
+      - payment
+      - reason
+      - request_id
     RoleEnum:
       enum:
       - owner

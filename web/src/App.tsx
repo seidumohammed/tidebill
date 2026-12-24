@@ -3,7 +3,9 @@ import { Navigate, NavLink, Outlet, Route, Routes, useNavigate, useParams } from
 import { client, unwrap, type Session } from "./api";
 import { Customers } from "./pages/Customers";
 import { Invoices } from "./pages/Invoices";
+import { Ledger } from "./pages/Ledger";
 import { Overview } from "./pages/Overview";
+import { Pay } from "./pages/Pay";
 import { Plans } from "./pages/Plans";
 import { Subscriptions } from "./pages/Subscriptions";
 import { Register, SignIn } from "./pages/Welcome";
@@ -11,6 +13,15 @@ import { useSession, useSetSession } from "./session";
 import { ErrorNote } from "./ui";
 
 export function App() {
+  return (
+    <Routes>
+      <Route path="/pay/:token" element={<Pay />} />
+      <Route path="*" element={<SignedIn />} />
+    </Routes>
+  );
+}
+
+function SignedIn() {
   const session = useSession();
   if (session.isPending) return <p className="center muted">Loading…</p>;
   if (session.isError)
@@ -37,6 +48,7 @@ export function App() {
         <Route path="subscriptions" element={<Subscriptions />} />
         <Route path="invoices" element={<Invoices />} />
         <Route path="plans" element={<Plans />} />
+        <Route path="ledger" element={<Ledger />} />
       </Route>
       <Route path="*" element={<Navigate to={`/w/${first.slug}`} replace />} />
     </Routes>
@@ -78,6 +90,7 @@ function Shell({ session }: { session: Session }) {
           <NavLink to={`/w/${slug}/subscriptions`}>Subscriptions</NavLink>
           <NavLink to={`/w/${slug}/invoices`}>Invoices</NavLink>
           <NavLink to={`/w/${slug}/plans`}>Plans</NavLink>
+          <NavLink to={`/w/${slug}/ledger`}>Ledger</NavLink>
         </nav>
         <div className="person">
           <span>

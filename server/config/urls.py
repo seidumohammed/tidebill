@@ -4,6 +4,8 @@ from django.urls import include, path, re_path
 from django.views.decorators.csp import csp_override
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from billing import public
+
 from . import views
 
 urlpatterns = [
@@ -11,6 +13,10 @@ urlpatterns = [
     path("api/auth/", include("accounts.urls")),
     path("api/workspaces/<slug:workspace_slug>/", include("workspaces.urls")),
     path("api/workspaces/<slug:workspace_slug>/", include("billing.urls")),
+    path("api/pay/<str:token>/", public.PayView.as_view(), name="pay"),
+    path("api/pay/<str:token>/checkout/", public.PayCheckoutView.as_view(), name="pay-checkout"),
+    path("api/pay/<str:token>/check/", public.PayCheckView.as_view(), name="pay-check"),
+    path("api/webhooks/paystack/", public.paystack_webhook, name="paystack-webhook"),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     # This page loads its viewer from a public CDN, which the site-wide script rules would block.
     path("api/docs/", csp_override({})(SpectacularSwaggerView.as_view(url_name="schema")), name="docs"),

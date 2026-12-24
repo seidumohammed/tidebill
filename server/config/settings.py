@@ -4,6 +4,7 @@ from pathlib import Path
 
 import environ
 from celery.schedules import crontab
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -96,7 +97,28 @@ CELERY_BEAT_SCHEDULE = {
         "options": {"expires": 3000},
     },
     "send": {"task": "billing.tasks.send_emails", "schedule": 60, "options": {"expires": 50}},
+    "events": {"task": "billing.tasks.process_payment_events", "schedule": 60, "options": {"expires": 50}},
+    "reconcile": {
+        "task": "billing.tasks.reconcile_payments",
+        "schedule": crontab(minute="*/10"),
+        "options": {"expires": 500},
+    },
 }
+
+# Where customers reach the site. Payment links in emails start with this.
+SITE_URL = env(
+    "SITE_URL", default=f"https://{render_host}" if render_host else "http://localhost:5670"
+).rstrip("/")
+
+# Online payments are on when a test key is set. Live keys are refused: this is a demonstration project, and
+# taking real money for other businesses would need an account for each of them.
+PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="")
+PAYSTACK_WEBHOOK_SECRET = env("PAYSTACK_WEBHOOK_SECRET", default="")
+PAYSTACK_URL = env("PAYSTACK_URL", default="https://api.paystack.co").rstrip("/")
+if PAYSTACK_SECRET_KEY and not PAYSTACK_SECRET_KEY.startswith("sk_test_"):
+    raise ImproperlyConfigured("PAYSTACK_SECRET_KEY must be a test key, starting with sk_test_.")
+if PAYSTACK_URL != "https://api.paystack.co" and not DEBUG:
+    raise ImproperlyConfigured("PAYSTACK_URL can only be changed in development.")
 
 # Without EMAIL_URL nothing is sent, and emails wait in the database.
 MAILERS = {}
@@ -138,6 +160,8 @@ REST_FRAMEWORK = {
         "register": "10/hour",
         "demo": "60/min",
         "send_email": "30/hour",
+        "pay_page": "120/min",
+        "pay_action": "30/min",
     },
     # How many proxies to trust when finding a visitor's address. With 0, visitors behind a proxy share
     # one limit. Set it only when sure: too high a number lets anyone dodge the limits.
@@ -152,6 +176,10 @@ SPECTACULAR_SETTINGS = {
         "SubscriptionStatusEnum": "billing.models.Subscription.Status",
         "InvoiceStatusEnum": "billing.models.Invoice.Status",
         "EmailStatusEnum": "billing.models.Email.Status",
+        "PaymentStatusEnum": "billing.models.Payment.Status",
+        "RefundStatusEnum": "billing.models.Refund.Status",
+        "EmailKindEnum": "billing.models.Email.Kind",
+        "LedgerKindEnum": "billing.models.LedgerEntry.Kind",
     },
 }
 

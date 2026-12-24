@@ -6,7 +6,7 @@ an extra run finds nothing and a missed run is caught up by the next one.
 
 from celery import shared_task
 
-from . import emails, services
+from . import emails, payments, services
 
 
 @shared_task
@@ -22,3 +22,13 @@ def queue_reminders():
 @shared_task
 def send_emails():
     emails.send_due_emails()
+
+
+@shared_task
+def process_payment_events():
+    payments.process_events()
+
+
+@shared_task
+def reconcile_payments():
+    payments.reconcile()
