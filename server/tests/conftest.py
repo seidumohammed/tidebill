@@ -16,6 +16,7 @@ def fast_and_isolated(settings):
     settings.SECURE_SSL_REDIRECT = False
     settings.REGISTRATION_OPEN = True
     settings.DEMO_ENABLED = False
+    settings.MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}
     cache.clear()  # Rate limit counters live in the cache.
 
 

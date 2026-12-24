@@ -1,16 +1,20 @@
 from django.db import IntegrityError, transaction
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from workspaces.access import WorkspaceMixin
 from workspaces.services import record
 
 from . import services
 from .models import Customer, Invoice, Plan, Subscription
+from .pdf import invoice_pdf
 from .serializers import (
     CancelSubscriptionSerializer,
     ChangePlanSerializer,
@@ -194,10 +198,11 @@ class SubscriptionViewSet(
 class InvoiceViewSet(BillingErrorMixin, WorkspaceMixin, viewsets.ReadOnlyModelViewSet):
     """Invoices are created by billing and cannot be edited, only marked paid or voided."""
 
-    queryset = Invoice.objects.prefetch_related("lines")
+    queryset = Invoice.objects.select_related("workspace").prefetch_related("lines", "emails")
     serializer_class = InvoiceSerializer
     filter_backends = [SearchFilter]
     search_fields = ["customer_name", "customer_email"]
+    throttle_scope = None  # Only sending email is limited.
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -215,3 +220,23 @@ class InvoiceViewSet(BillingErrorMixin, WorkspaceMixin, viewsets.ReadOnlyModelVi
     def void(self, request, **kwargs):
         invoice = services.void_invoice(self.get_object(), actor=request.user)
         return Response(self.get_serializer(invoice).data)
+
+    @extend_schema(request=None)
+    @action(detail=True, methods=["post"], throttle_classes=[ScopedRateThrottle], throttle_scope="send_email")
+    def send(self, request, **kwargs):
+        """Email the invoice to the customer again."""
+        services.send_invoice_copy(self.get_object(), actor=request.user)
+        return Response(self.get_serializer(self.get_object()).data)
+
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    @action(detail=True, methods=["get"])
+    def pdf(self, request, **kwargs):
+        invoice = self.get_object()
+        return HttpResponse(
+            invoice_pdf(invoice),
+            content_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{invoice}.pdf"',
+                "Cache-Control": "private, no-store",
+            },
+        )

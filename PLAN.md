@@ -4,7 +4,7 @@ Tidebill (working name) lets a business set up plans, subscribe customers, send 
 
 ## Stages
 
-Stages 1 and 2 are done. The live demo was moved forward from stage 6.
+Stages 1 to 3 are done. The live demo was moved forward from stage 6.
 
 | Stage | What gets built | Main skill shown |
 |---|---|---|

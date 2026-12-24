@@ -221,6 +221,56 @@ class Invoice(models.Model):
         return f"INV-{self.number:05}"
 
 
+class Email(models.Model):
+    """An email about an invoice, saved before it is sent. See billing.emails."""
+
+    class Kind(models.TextChoices):
+        INVOICE = "invoice", "Invoice"
+        REMINDER_1 = "reminder_1", "Reminder, 1 day late"
+        REMINDER_7 = "reminder_7", "Reminder, 7 days late"
+        REMINDER_14 = "reminder_14", "Reminder, 14 days late"
+        COPY = "copy", "Copy"
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Waiting to send"
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Not delivered"
+        SKIPPED = "skipped", "No longer needed"
+        DEMO = "demo", "Not sent, demo only"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="emails")
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="emails")
+    kind = models.CharField(max_length=11, choices=Kind)
+    to = models.EmailField()
+    status = models.CharField(max_length=7, choices=Status, default=Status.QUEUED)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    send_after = models.DateTimeField(default=timezone.now)
+    last_error = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            # People can ask for more copies. Everything automatic is sent once.
+            models.UniqueConstraint(
+                fields=["invoice", "kind"], condition=~models.Q(kind="copy"), name="one_email_of_each_kind"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status="sent", sent_at__isnull=False)
+                | (~models.Q(status="sent") & models.Q(sent_at__isnull=True)),
+                name="email_sent_at_only_if_sent",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["send_after"], condition=models.Q(status="queued"), name="email_waiting"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} to {self.to}"
+
+
 class InvoiceLine(models.Model):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="lines")
     description = models.CharField(max_length=200)

@@ -9,3 +9,5 @@ dist/
 staticfiles/
 *.log
 *.tsbuildinfo
+.beat*
+celerybeat-schedule*

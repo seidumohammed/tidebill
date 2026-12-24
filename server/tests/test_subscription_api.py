@@ -117,8 +117,8 @@ def test_the_billing_command_renews_and_logs_as_automatic(acme):
     call_command("run_billing")
     call_command("run_billing")
     assert Invoice.objects.count() == 2
-    entry = acme.owner_client.get(acme.url("overview/")).json()["recent_activity"][0]
-    assert (entry["actor_name"], entry["action"]) == ("Tidebill", "invoice.issued")
+    recent = acme.owner_client.get(acme.url("overview/")).json()["recent_activity"]
+    assert ("Tidebill", "invoice.issued") in [(entry["actor_name"], entry["action"]) for entry in recent]
 
 
 @pytest.mark.parametrize("path", ["subscriptions/", "invoices/"])
@@ -130,5 +130,5 @@ def test_lists_use_a_fixed_number_of_queries(acme, path, django_assert_max_num_q
             workspace=acme.workspace, name=f"P{number}", email=f"p{number}@x.test"
         )
         start(acme, customer=customer)
-    with django_assert_max_num_queries(6):
+    with django_assert_max_num_queries(7):
         assert acme.owner_client.get(acme.url(path)).json()["count"] == 5

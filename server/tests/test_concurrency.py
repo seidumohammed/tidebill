@@ -1,15 +1,17 @@
 """Real threads with real database connections. Ordinary tests share one connection and cannot catch this."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from threading import Barrier
 from time import sleep
 
 import pytest
+from django.core import mail
 from django.db import connection
+from django.utils import timezone
 
-from billing import services
-from billing.models import Customer, Invoice, Subscription
+from billing import emails, services
+from billing.models import Customer, Email, Invoice, Subscription
 from billing.services import BillingError
 
 from .conftest import Business
@@ -100,3 +102,22 @@ def test_an_invoice_cannot_be_both_paid_and_void(shop):
         + [lambda: services.void_invoice(invoice, actor=shop.owner)]
     )
     assert sum(isinstance(result, BillingError) for result in results) == 1
+
+
+def test_many_workers_send_each_email_once(shop):
+    for number in range(4):
+        customer = Customer.objects.create(
+            workspace=shop.workspace, name=f"P{number}", email=f"p{number}@shop.test"
+        )
+        services.start_subscription(customer=customer, plan=shop.plan, actor=shop.owner)
+    at_the_same_moment([emails.send_due_emails] * WORKERS)
+    assert sorted(message.to[0] for message in mail.outbox) == [f"p{number}@shop.test" for number in range(4)]
+    assert set(Email.objects.values_list("status", "attempts")) == {("sent", 1)}
+
+
+def test_reminder_jobs_at_the_same_moment_queue_one_reminder(shop):
+    long_ago = timezone.localdate() - timedelta(days=16)
+    services.start_subscription(customer=shop.customer, plan=shop.plan, actor=shop.owner, today=long_ago)
+    results = at_the_same_moment([emails.queue_reminders] * WORKERS)
+    assert sorted(results) == [(0, 0)] * (WORKERS - 1) + [(1, 0)]
+    assert Email.objects.filter(kind="reminder_1").count() == 1

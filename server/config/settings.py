@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -68,6 +69,52 @@ TEMPLATES = [
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True  # Lets a pooled database address work too.
 
+# Redis carries the background jobs and the rate limit counters. Without it the site still works: counters
+# stay in process memory, and "manage.py run_billing" does the jobs.
+REDIS_URL = env("REDIS_URL", default="")
+if REDIS_URL:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
+
+CELERY_BROKER_URL = REDIS_URL or "memory://"
+CELERY_TASK_IGNORE_RESULT = True  # The database holds the results.
+CELERY_TASK_ACKS_LATE = True  # If a worker dies, its task runs again. Every task is safe to repeat.
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_TIME_LIMIT = 60 * 30
+CELERY_TIMEZONE = "UTC"
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+# Hourly, although billing is daily, so one missed run delays an invoice by an hour and not a day.
+# "expires" drops runs that waited too long, so a returning worker does not face a pile of old ones.
+CELERY_BEAT_SCHEDULE = {
+    "renew": {
+        "task": "billing.tasks.renew_subscriptions",
+        "schedule": crontab(minute=5),
+        "options": {"expires": 3000},
+    },
+    "remind": {
+        "task": "billing.tasks.queue_reminders",
+        "schedule": crontab(minute=20),
+        "options": {"expires": 3000},
+    },
+    "send": {"task": "billing.tasks.send_emails", "schedule": 60, "options": {"expires": 50}},
+}
+
+# Without EMAIL_URL nothing is sent, and emails wait in the database.
+MAILERS = {}
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="billing@tidebill.example")
+if env("EMAIL_URL", default=""):
+    _mail = env.email_url("EMAIL_URL")
+    MAILERS["default"] = {"BACKEND": _mail["EMAIL_BACKEND"]}
+    if _mail["EMAIL_BACKEND"].endswith("smtp.EmailBackend"):
+        MAILERS["default"]["OPTIONS"] = {
+            "host": _mail["EMAIL_HOST"],
+            "port": _mail["EMAIL_PORT"] or 587,
+            "username": _mail["EMAIL_HOST_USER"] or "",
+            "password": _mail["EMAIL_HOST_PASSWORD"] or "",
+            "use_tls": _mail.get("EMAIL_USE_TLS", False),
+            "use_ssl": _mail.get("EMAIL_USE_SSL", False),
+            "timeout": 15,
+        }
+
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -86,8 +133,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_PAGINATION_CLASS": "config.pagination.Pages",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    # Counted in process memory for now. Stage 3 moves this to Redis, shared by all processes.
-    "DEFAULT_THROTTLE_RATES": {"sign_in": "10/min", "register": "10/hour", "demo": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "sign_in": "10/min",
+        "register": "10/hour",
+        "demo": "60/min",
+        "send_email": "30/hour",
+    },
     # How many proxies to trust when finding a visitor's address. With 0, visitors behind a proxy share
     # one limit. Set it only when sure: too high a number lets anyone dodge the limits.
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
@@ -100,6 +151,7 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "SubscriptionStatusEnum": "billing.models.Subscription.Status",
         "InvoiceStatusEnum": "billing.models.Invoice.Status",
+        "EmailStatusEnum": "billing.models.Email.Status",
     },
 }
 

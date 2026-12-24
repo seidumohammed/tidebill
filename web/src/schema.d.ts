@@ -207,6 +207,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_slug}/invoices/{id}/pdf/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Invoices are created by billing and cannot be edited, only marked paid or voided. */
+        get: operations["workspaces_invoices_pdf_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/invoices/{id}/send/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Email the invoice to the customer again. */
+        post: operations["workspaces_invoices_send_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_slug}/invoices/{id}/void/": {
         parameters: {
             query?: never;
@@ -468,6 +502,27 @@ export interface components {
             company?: string;
             notes?: string;
         };
+        Email: {
+            /** Format: uuid */
+            readonly id: string;
+            kind: components["schemas"]["KindEnum"];
+            /** Format: email */
+            to: string;
+            status?: components["schemas"]["EmailStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            sent_at?: string | null;
+        };
+        /**
+         * @description * `queued` - Waiting to send
+         *     * `sent` - Sent
+         *     * `failed` - Not delivered
+         *     * `skipped` - No longer needed
+         *     * `demo` - Not sent, demo only
+         * @enum {string}
+         */
+        EmailStatusEnum: "queued" | "sent" | "failed" | "skipped" | "demo";
         /**
          * @description * `month` - Monthly
          *     * `year` - Yearly
@@ -493,6 +548,7 @@ export interface components {
             /** Format: date-time */
             paid_at?: string | null;
             lines: components["schemas"]["InvoiceLine"][];
+            emails: components["schemas"]["Email"][];
         };
         InvoiceLine: {
             readonly id: number;
@@ -510,6 +566,15 @@ export interface components {
          * @enum {string}
          */
         InvoiceStatusEnum: "open" | "paid" | "void";
+        /**
+         * @description * `invoice` - Invoice
+         *     * `reminder_1` - Reminder, 1 day late
+         *     * `reminder_7` - Reminder, 7 days late
+         *     * `reminder_14` - Reminder, 14 days late
+         *     * `copy` - Copy
+         * @enum {string}
+         */
+        KindEnum: "invoice" | "reminder_1" | "reminder_7" | "reminder_14" | "copy";
         Member: {
             readonly id: number;
             name: string;
@@ -1029,6 +1094,52 @@ export interface operations {
         };
     };
     workspaces_invoices_mark_paid_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this invoice. */
+                id: string;
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+        };
+    };
+    workspaces_invoices_pdf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this invoice. */
+                id: string;
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    workspaces_invoices_send_create: {
         parameters: {
             query?: never;
             header?: never;

@@ -1,10 +1,10 @@
 # Tidebill
 
-A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices. Scheduled jobs, email and payments come in the next stages, listed in [PLAN.md](PLAN.md).
+A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices, and emails customers for it. Payments and revenue reports come in the next stages, listed in [PLAN.md](PLAN.md).
 
-**Built with:** Django 6.1, Django REST Framework, PostgreSQL 16, React 19, TypeScript, TanStack Query.
+**Built with:** Django 6.1, Django REST Framework, PostgreSQL 16, Celery, Redis, React 19, TypeScript, TanStack Query.
 
-## What works now (stages 1 and 2)
+## What works now (stages 1 to 3)
 
 - Registration and sign-in with secure session cookies, CSRF protection and rate limits
 - Separate workspaces, with owner, manager and viewer roles
@@ -12,7 +12,9 @@ A subscription billing platform for small software businesses. Each business get
 - Plans with fixed prices, six currencies, monthly or yearly billing, and free trials
 - Subscriptions: free trials, renewals, plan changes, and cancelling today or at the end of the period
 - Invoices with gapless numbers for each business, which can be marked paid or voided but never edited
-- A billing command that is safe to run twice, or in two places at once
+- Scheduled jobs for renewals, reminders and email, safe to run twice or in two places at once
+- PDF invoices, emailed when issued, with reminders 1, 7 and 14 days after the due date
+- Failed emails are tried again with longer waits, and each invoice shows what was sent
 - A log of who changed what
 - A one-click demo that can look at everything and change nothing
 - API documentation generated from the code, at `/api/docs/`
@@ -30,6 +32,9 @@ A subscription billing platform for small software businesses. Each business get
 | Invoices copy the customer and plan details | Renaming a customer must not change an old invoice |
 | Plan changes wait for the next renewal, except during a trial | No part-month charges or credits to explain |
 | Billing returns to its original day after a short month | 31 January, 28 February, then 31 March again |
+| Emails are saved with the invoice and sent later by a job | A crash or a mail failure cannot lose one, or send one for an invoice that was undone |
+| Jobs look in the database for work, instead of being told what to do | An extra run does nothing, and a missed run is caught up |
+| PDFs are made on request | Invoice details never change, so there is nothing to store |
 | Django serves the built interface | One address, so cookies stay simple and there is one thing to deploy |
 | Session cookies, not tokens in browser storage | Scripts on the page cannot read the session cookie |
 | TypeScript types are generated from the API | A changed field breaks the build, not the live page |
@@ -51,7 +56,18 @@ python manage.py seed_demo
 python manage.py runserver 8030
 ```
 
-To renew and bill subscriptions that are due, run `python manage.py run_billing`. Stage 3 will run it on a schedule. Billing days follow UTC.
+To run every scheduled job once, without Redis, use `python manage.py run_billing`. Billing days follow UTC. Emails are printed in the terminal, and the demo workspace never sends any.
+
+To run the jobs on a schedule, set `REDIS_URL` in `.env` and start a worker and the scheduler, each in its own terminal in `server`:
+
+```
+celery -A config worker --loglevel INFO          (on Windows, add: --pool solo)
+celery -A config beat --schedule ../.beat
+```
+
+Without Redis on your computer, `python scripts/dev_redis.py` starts a stand-in for development on port 6390.
+
+To send real email, set `EMAIL_URL`, for example `smtp+tls://user:password@mail.example.com:587`, and `DEFAULT_FROM_EMAIL`.
 
 In a second terminal:
 

@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
-from billing import services
+from billing import emails, services
 from billing.models import Customer, Plan
 
 from .models import Membership, Role, Workspace
@@ -57,13 +57,16 @@ def build_demo(*, password=None, rebuild_after=None):
             user.save()
         users.append(user)
 
+    Workspace.objects.filter(slug=SLUG, is_demo=False).update(
+        is_demo=True
+    )  # Demos made before email existed.
     old = Workspace.objects.select_for_update().filter(slug=SLUG).first()
     if old:
         if rebuild_after is None or timezone.now() - old.created_at < rebuild_after:
             return False
         old.delete()
 
-    workspace = Workspace.objects.create(slug=SLUG, name="Brightdesk Software")
+    workspace = Workspace.objects.create(slug=SLUG, name="Brightdesk Software", is_demo=True)
     for user, (_, _, role) in zip(users, PEOPLE, strict=True):
         Membership.objects.create(workspace=workspace, user=user, role=role)
     record(workspace, users[0], "workspace.created", workspace)
@@ -102,5 +105,6 @@ def _add_billing_history(workspace, *, owner):
         for invoice in workspace.invoices.filter(status="open", issued_on__lte=day - timedelta(days=9)):
             if invoice.number % 5:
                 services.mark_invoice_paid(invoice, actor=owner)
+        emails.queue_reminders(today=day, invoices=workspace.invoices.all())
     leaving = workspace.subscriptions.filter(status="active").first()
     services.cancel_subscription(leaving, actor=owner)

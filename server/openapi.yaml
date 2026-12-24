@@ -392,6 +392,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Invoice'
           description: ''
+  /api/workspaces/{workspace_slug}/invoices/{id}/pdf/:
+    get:
+      operationId: workspaces_invoices_pdf_retrieve
+      description: Invoices are created by billing and cannot be edited, only marked
+        paid or voided.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/workspaces/{workspace_slug}/invoices/{id}/send/:
+    post:
+      operationId: workspaces_invoices_send_create
+      description: Email the invoice to the customer again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
   /api/workspaces/{workspace_slug}/invoices/{id}/void/:
     post:
       operationId: workspaces_invoices_void_create
@@ -999,6 +1057,48 @@ components:
       required:
       - email
       - name
+    Email:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        to:
+          type: string
+          format: email
+          maxLength: 254
+        status:
+          $ref: '#/components/schemas/EmailStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - id
+      - kind
+      - to
+    EmailStatusEnum:
+      enum:
+      - queued
+      - sent
+      - failed
+      - skipped
+      - demo
+      type: string
+      description: |-
+        * `queued` - Waiting to send
+        * `sent` - Sent
+        * `failed` - Not delivered
+        * `skipped` - No longer needed
+        * `demo` - Not sent, demo only
     IntervalEnum:
       enum:
       - month
@@ -1049,11 +1149,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InvoiceLine'
+        emails:
+          type: array
+          items:
+            $ref: '#/components/schemas/Email'
       required:
       - currency
       - customer_email
       - customer_name
       - due_on
+      - emails
       - id
       - is_overdue
       - issued_on
@@ -1098,6 +1203,20 @@ components:
         * `open` - Open
         * `paid` - Paid
         * `void` - Void
+    KindEnum:
+      enum:
+      - invoice
+      - reminder_1
+      - reminder_7
+      - reminder_14
+      - copy
+      type: string
+      description: |-
+        * `invoice` - Invoice
+        * `reminder_1` - Reminder, 1 day late
+        * `reminder_7` - Reminder, 7 days late
+        * `reminder_14` - Reminder, 14 days late
+        * `copy` - Copy
     Member:
       type: object
       properties:

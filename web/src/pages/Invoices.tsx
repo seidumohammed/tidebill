@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
-import { client, unwrap, type Invoice } from "../api";
-import { formatDay } from "../dates";
+import { client, unwrap, type Invoice, type InvoiceEmail } from "../api";
+import { formatDay, formatMoment } from "../dates";
 import { formatMoney } from "../money";
 import { useWorkspace } from "../session";
 import { Dialog, ErrorNote, Pager, StatusTabs } from "../ui";
@@ -94,12 +94,29 @@ export function Invoices() {
         </div>
       )}
       <Pager page={page} total={list.data?.count ?? 0} noun="invoices" onChange={setPage} />
-      {open && <InvoiceDetails invoice={open} onClose={() => setOpen(null)} />}
+      {open && <InvoiceDetails invoice={open} onChange={setOpen} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-function InvoiceDetails({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
+const EMAIL_KIND: Record<InvoiceEmail["kind"], string> = {
+  invoice: "Invoice",
+  reminder_1: "First reminder",
+  reminder_7: "Second reminder",
+  reminder_14: "Final reminder",
+  copy: "Copy",
+};
+
+function emailStatus(email: InvoiceEmail) {
+  if (email.status === "sent" && email.sent_at) return `Sent ${formatMoment(email.sent_at)}`;
+  if (email.status === "failed") return "Not delivered";
+  if (email.status === "skipped") return "No longer needed";
+  return email.status === "demo" ? "Not sent, demo only" : "Waiting to send";
+}
+
+type DetailsProps = { invoice: Invoice; onChange: (invoice: Invoice) => void; onClose: () => void };
+
+function InvoiceDetails({ invoice, onChange, onClose }: DetailsProps) {
   const { slug, canEdit } = useWorkspace();
   const queries = useQueryClient();
   const [voiding, setVoiding] = useState(false);
@@ -115,6 +132,19 @@ function InvoiceDetails({ invoice, onClose }: { invoice: Invoice; onClose: () =>
       return Promise.all(["invoices", "overview"].map((k) => queries.invalidateQueries({ queryKey: [k, slug] })));
     },
   });
+  const send = useMutation({
+    mutationFn: () =>
+      unwrap(
+        client.POST("/api/workspaces/{workspace_slug}/invoices/{id}/send/", {
+          params: { path: { workspace_slug: slug, id: invoice.id } },
+        }),
+      ),
+    onSuccess: (updated) => {
+      onChange(updated);
+      return Promise.all(["invoices", "overview"].map((k) => queries.invalidateQueries({ queryKey: [k, slug] })));
+    },
+  });
+  const waiting = invoice.emails.some((email) => email.status === "queued");
   return (
     <Dialog title={invoice.number} onClose={onClose}>
       <div className="stack">
@@ -141,6 +171,31 @@ function InvoiceDetails({ invoice, onClose }: { invoice: Invoice; onClose: () =>
             </tr>
           </tfoot>
         </table>
+        <p>
+          <a href={`/api/workspaces/${slug}/invoices/${invoice.id}/pdf/`} download>
+            Download PDF
+          </a>
+        </p>
+        <section className="emails">
+          <h3>Emails</h3>
+          {invoice.emails.length === 0 && <p className="muted">None yet.</p>}
+          <ul>
+            {invoice.emails.map((email) => (
+              <li key={email.id}>
+                <span>
+                  {EMAIL_KIND[email.kind]} <span className="muted">to {email.to}</span>
+                </span>
+                <span className={email.status === "failed" ? "bad" : "muted"}>{emailStatus(email)}</span>
+              </li>
+            ))}
+          </ul>
+          {canEdit && invoice.status !== "void" && (
+            <button disabled={waiting || send.isPending} onClick={() => send.mutate()}>
+              {waiting ? "Waiting to send" : "Email a copy"}
+            </button>
+          )}
+          <ErrorNote error={send.error} />
+        </section>
         <ErrorNote error={close.error} />
         {canEdit &&
           invoice.status === "open" &&
