@@ -2,6 +2,8 @@
 
 A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices, emails customers for it, takes payments through Paystack's test mode and reports recurring revenue.
 
+**Live demo: [tidebill.onrender.com](https://tidebill.onrender.com)**. Choose **Explore the demo** to look around without an account. The data is made up and nothing can be changed. If nobody has visited recently, the first page takes about a minute to load.
+
 The [case study](docs/case-study.md) explains the hardest problems and what I would do next. [PLAN.md](PLAN.md) lists the rules every part follows.
 
 **Built with:** Django 6.1, Django REST Framework, PostgreSQL 16, Celery, Redis, React 19, TypeScript, TanStack Query.

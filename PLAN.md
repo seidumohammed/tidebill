@@ -4,7 +4,7 @@ Tidebill (working name) lets a business set up plans, subscribe customers, send 
 
 ## Stages
 
-All six stages are built. Putting the demo online waits for the hosting accounts, and [docs/go-live.md](docs/go-live.md) has the steps.
+All six stages are built, and the demo is live at [tidebill.onrender.com](https://tidebill.onrender.com). [docs/go-live.md](docs/go-live.md) explains how it was put online.
 
 | Stage | What gets built | Main skill shown |
 |---|---|---|
