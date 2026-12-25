@@ -228,3 +228,26 @@ def test_the_app_does_not_start_with_unsafe_payment_settings(changes, message):
     )
     assert result.returncode != 0
     assert message in result.stderr
+
+
+def test_a_live_server_takes_no_test_payments():
+    """Otherwise a test card could settle a real invoice."""
+    result = subprocess.run(  # noqa: S603
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            "from config import settings as s; print([s.PAYSTACK_SECRET_KEY])",
+        ],
+        cwd=Path(__file__).parent.parent,
+        env=os.environ
+        | {
+            "SECRET_KEY": "x" * 60,
+            "DEBUG": "false",
+            "PAYSTACK_SECRET_KEY": "sk_test_123",
+            "PAYSTACK_URL": "https://api.paystack.co",
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.strip() == "['']", result.stderr

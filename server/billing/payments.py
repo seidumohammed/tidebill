@@ -59,7 +59,6 @@ def can_pay_online(invoice):
         paystack.configured()
         and invoice.status == Invoice.Status.OPEN
         and invoice.currency in paystack.CURRENCIES
-        and not invoice.workspace.is_demo
     )
 
 
@@ -268,7 +267,7 @@ def _save_refund(payment, *, request_id, amount_minor, reason, actor):
                 "This refund was already sent with a different amount."
             )
         return earlier
-    if payment.method != Payment.Method.PAYSTACK or payment.workspace.is_demo:
+    if payment.method != Payment.Method.PAYSTACK:
         raise BillingError("Only online payments can be refunded here.")
     if payment.status != Payment.Status.SUCCEEDED:
         raise BillingError(

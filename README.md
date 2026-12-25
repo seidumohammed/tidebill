@@ -1,8 +1,8 @@
 # Tidebill
 
-A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices, emails customers for it, takes payments through Paystack's test mode and reports recurring revenue.
+A subscription billing platform for small software businesses. Each business gets its own workspace to manage customers, plans, subscriptions and invoices, emails customers, records payments and reports recurring revenue.
 
-**Live demo: [tidebill.onrender.com](https://tidebill.onrender.com)**. Choose **Explore the demo** to look around without an account. The data is made up and nothing can be changed. If nobody has visited recently, the first page takes about a minute to load.
+**Live: [tidebill.onrender.com](https://tidebill.onrender.com)**. If nobody has visited recently, the first page takes about a minute to load.
 
 The [case study](docs/case-study.md) explains the hardest problems and what I would do next. [PLAN.md](PLAN.md) lists the rules every part follows.
 
@@ -10,7 +10,9 @@ The [case study](docs/case-study.md) explains the hardest problems and what I wo
 
 ## What it does
 
-- Registration and sign-in with secure session cookies, CSRF protection and rate limits
+- Sign-up through a link sent to your email address, password reset, and secure session cookies
+- A settings page to change your name or password, close a business, or delete your account
+- Limits on sign-in attempts and on how much email one business can send
 - Separate workspaces, with owner, manager and viewer roles
 - Customers: add, edit, search, page through, archive and restore
 - Plans with fixed prices, six currencies, monthly or yearly billing, and free trials
@@ -19,7 +21,7 @@ The [case study](docs/case-study.md) explains the hardest problems and what I wo
 - Scheduled jobs for renewals, reminders and email, safe to run twice or in two places at once
 - PDF invoices, emailed when issued, with reminders 1, 7 and 14 days after the due date
 - Failed emails are tried again with longer waits, and each invoice shows what was sent
-- A payment page for each invoice that customers open from a private link, without an account
+- In development only: a payment page for each invoice, through Paystack's test mode
 - Full and part refunds, protected against double clicks and lost connections
 - Signed webhooks, and a job that asks Paystack about anything that is still unfinished
 - A double-entry ledger, with a command that compares it with the invoices
@@ -29,7 +31,6 @@ The [case study](docs/case-study.md) explains the hardest problems and what I wo
 - API keys for other programs, read only or able to change things, each with its own request limit
 - Crash reports to Sentry, without personal data (optional)
 - A log of who changed what
-- A one-click demo that can look at everything and change nothing
 - API documentation generated from the code, at `/api/docs/`
 
 ## Design decisions
@@ -38,7 +39,11 @@ The [case study](docs/case-study.md) explains the hardest problems and what I wo
 |---|---|
 | Money is stored as whole numbers in the smallest unit | Floats cannot hold most decimal prices exactly |
 | A plan's price cannot be edited | Existing customers agreed to the old price |
-| Records are archived, not deleted | Billing history must stay complete |
+| Records are archived, not deleted, until the owner closes the business | Billing history must stay complete, but it belongs to the business |
+| An account is made only after its email link is opened | Nobody can hold an account in someone else's name |
+| Sign-up and password reset never say whether an account exists | Otherwise anyone could find out who uses Tidebill |
+| The secret in an account link comes after `#` | Browsers do not send that part, so it stays out of server logs |
+| Owners cannot see the invitation links they send | With one they could make an account in someone else's name |
 | One mixin controls all workspace access | A new page cannot forget the check if it uses the mixin |
 | Rules are also database constraints | Two requests at the same moment can both pass a check in Python |
 | Invoice numbers come from a locked counter | A database sequence leaves gaps when a transaction fails |
@@ -52,7 +57,7 @@ The [case study](docs/case-study.md) explains the hardest problems and what I wo
 | A refund is saved before it is sent, with a fixed reference | If the answer is lost, trying again finds the first refund instead of making a second |
 | A second payment is recorded as owed to the customer | The money is real, so hiding or refusing it would make the books wrong |
 | The database refuses unbalanced, changed or deleted ledger entries | The rule holds even for someone working directly in the database |
-| The app does not start with a live Paystack key | This is a demonstration and must never take real money |
+| The live site takes no online payments, and the app refuses a live Paystack key | Every business's money would arrive in one Paystack account |
 | Revenue is worked out from invoices, not stored | There is no second set of figures to drift away from the first |
 | Late payments and voided invoices do not change recurring revenue | It measures what customers agreed to pay, and cash is shown separately |
 | Only a fingerprint of an API key is stored | A leaked database does not give anyone a working key |
@@ -75,11 +80,10 @@ python -m venv ../.venv
 pip install -r requirements-dev.txt
 copy .env.example .env             (on macOS or Linux: cp .env.example .env)
 python manage.py migrate
-python manage.py seed_demo
 python manage.py runserver 8030
 ```
 
-To run every scheduled job once, without Redis, use `python manage.py run_billing`. Billing days follow UTC. Emails are printed in the terminal, and the demo workspace never sends any.
+To run every scheduled job once, without Redis, use `python manage.py run_billing`. Billing days follow UTC. The API also runs the jobs every hour and sends each email as soon as it is saved. In development, emails are printed in its terminal.
 
 To run the jobs on a schedule, set `REDIS_URL` in `.env` and start a worker and the scheduler, each in its own terminal in `server`:
 
@@ -90,9 +94,9 @@ celery -A config beat --schedule ../.beat
 
 Without Redis on your computer, `python scripts/dev_redis.py` starts a stand-in for development on port 6390.
 
-To send real email, set `EMAIL_URL`, for example `smtp+tls://user:password@mail.example.com:587`, and `DEFAULT_FROM_EMAIL`.
+To send real email, set `DEFAULT_FROM_EMAIL` and either `BREVO_API_KEY` or `EMAIL_URL`, for example `smtp+tls://user:password@mail.example.com:587`.
 
-To try payments without a Paystack account, uncomment the two `PAYSTACK` lines in `.env`, restart the API and run `python scripts/fake_paystack.py` in another terminal. It shows a stand-in payment page and sends signed webhooks. `run_billing` or a worker processes them. Demo invoices cannot be paid, so register your own account and use a GHS, KES, NGN or USD plan.
+To try payments without a Paystack account, uncomment the two `PAYSTACK` lines in `.env`, restart the API and run `python scripts/fake_paystack.py` in another terminal. It shows a stand-in payment page and sends signed webhooks. `run_billing` or a worker processes them. Use a GHS, KES, NGN or USD plan.
 
 To use Paystack's own test mode, set `PAYSTACK_SECRET_KEY` to a test key and leave out `PAYSTACK_URL`. Which currencies work depends on the country of the Paystack account.
 
@@ -104,12 +108,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5670. Local demo accounts, both with the password `tidebill-demo-2026`:
-
-- `owner@example.com` can change everything
-- `viewer@example.com` can only look
-
-All demo people and companies are made up.
+Open http://localhost:5670 and create an account with any address. The link to finish is printed in the API's terminal, where long lines are wrapped with `=`.
 
 ## Use the API
 
@@ -123,7 +122,7 @@ Every endpoint is described at `/api/docs/`. A missing or wrong key gets 401, a 
 
 ## Put it online
 
-`Dockerfile` builds one image that serves both the API and the interface. `render.yaml` sets it up on Render, and [docs/go-live.md](docs/go-live.md) has the steps. On a live server the demo accounts have no password, and registration and the admin site are off unless switched on.
+`Dockerfile` builds one image that serves both the API and the interface. `render.yaml` sets it up on Render, and [docs/go-live.md](docs/go-live.md) has the steps. On a live server, registration stays closed until email and a contact address are set up, and the admin site is off.
 
 To try the live settings locally, run `npm run build` in `web`, then `python scripts/live_check.py`, and open http://localhost:8040.
 

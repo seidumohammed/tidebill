@@ -21,7 +21,7 @@ export function Invite() {
   });
   const signOut = useMutation({
     mutationFn: () => unwrap(client.POST("/api/auth/sign-out/")),
-    onSuccess: () => session.data && setSession({ ...session.data, user: null, workspaces: [], is_demo: false }),
+    onSuccess: () => session.data && setSession({ ...session.data, user: null, workspaces: [] }),
   });
   const accept = useMutation({
     mutationFn: async (form: Record<string, string>) => {

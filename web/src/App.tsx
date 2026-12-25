@@ -12,7 +12,9 @@ import { Plans } from "./pages/Plans";
 import { Revenue } from "./pages/Revenue";
 import { Subscriptions } from "./pages/Subscriptions";
 import { Team } from "./pages/Team";
-import { Register, SignIn } from "./pages/Welcome";
+import { Terms, Privacy } from "./pages/Legal";
+import { NewBusiness, Settings, YourAccount } from "./pages/Settings";
+import { FinishSignUp, Forgot, ResetPassword, SignIn, SignUp } from "./pages/Welcome";
 import { useSession, useSetSession } from "./session";
 import { ErrorNote } from "./ui";
 
@@ -21,6 +23,10 @@ export function App() {
     <Routes>
       <Route path="/pay/:token" element={<Pay />} />
       <Route path="/invite/:token" element={<Invite />} />
+      <Route path="/finish" element={<FinishSignUp />} />
+      <Route path="/reset" element={<ResetPassword />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
       <Route path="*" element={<SignedIn />} />
     </Routes>
   );
@@ -39,7 +45,8 @@ function SignedIn() {
   if (!session.data.user)
     return (
       <Routes>
-        {session.data.registration_open && <Route path="/register" element={<Register />} />}
+        {session.data.registration_open && <Route path="/register" element={<SignUp />} />}
+        <Route path="/forgot" element={<Forgot />} />
         <Route path="*" element={<SignIn />} />
       </Routes>
     );
@@ -57,6 +64,7 @@ function SignedIn() {
         <Route path="ledger" element={<Ledger />} />
         <Route path="team" element={<Team />} />
         <Route path="api-keys" element={<ApiKeys />} />
+        <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to={`/w/${first.slug}`} replace />} />
     </Routes>
@@ -67,23 +75,29 @@ function useSignOut(session: Session) {
   const setSession = useSetSession();
   return useMutation({
     mutationFn: () => unwrap(client.POST("/api/auth/sign-out/")),
-    onSuccess: () => setSession({ ...session, user: null, workspaces: [], is_demo: false }),
+    onSuccess: () => setSession({ ...session, user: null, workspaces: [] }),
   });
 }
 
-/** Someone removed from their only workspace still has an account. */
+/** Someone who closed or left their only business still has an account. */
 function NoWorkspace({ session }: { session: Session }) {
   const signOut = useSignOut(session);
   return (
-    <div className="center stack">
-      <p>{session.user?.email} does not belong to a workspace. Ask an owner to invite you.</p>
+    <main className="page-narrow stack">
+      <h1>No business yet</h1>
+      <p>
+        {session.user?.email} does not belong to a business.{" "}
+        {session.registration_open ? "Create one, or ask an owner to invite you." : "Ask an owner to invite you."}
+      </p>
+      {session.registration_open && <NewBusiness />}
+      <YourAccount />
       <ErrorNote error={signOut.error} />
       <p>
         <button onClick={() => signOut.mutate()} disabled={signOut.isPending}>
           Sign out
         </button>
       </p>
-    </div>
+    </main>
   );
 }
 
@@ -122,6 +136,7 @@ function Shell({ session }: { session: Session }) {
           <NavLink to={`/w/${slug}/ledger`}>Ledger</NavLink>
           <NavLink to={`/w/${slug}/team`}>Team</NavLink>
           {workspace.role === "owner" && <NavLink to={`/w/${slug}/api-keys`}>API keys</NavLink>}
+          <NavLink to={`/w/${slug}/settings`}>Settings</NavLink>
         </nav>
         <div className="person">
           <span>
@@ -134,12 +149,6 @@ function Shell({ session }: { session: Session }) {
         </div>
       </aside>
       <main key={slug}>
-        {session.is_demo && (
-          <p className="note">
-            You are viewing a demo with made-up data. Everything is view only.{" "}
-            <a href="https://github.com/seidumohammed/tidebill">See the code on GitHub</a>
-          </p>
-        )}
         <ErrorNote error={signOut.error} />
         <Outlet context={workspace} />
       </main>

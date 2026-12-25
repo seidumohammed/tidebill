@@ -3,18 +3,94 @@ info:
   title: Tidebill API
   version: 0.1.0
 paths:
-  /api/auth/demo/:
+  /api/auth/change-password/:
     post:
-      operationId: auth_demo_create
-      description: |-
-        Enter the demo workspace with one click.
-
-        The account can only look.
+      operationId: auth_change_password_create
+      description: Every other place they are signed in is signed out.
       tags:
       - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/check-link/:
+    post:
+      operationId: auth_check_link_create
+      description: Whose link this is, so an old one is noticed before typing.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkRequest'
+        required: true
       security:
       - cookieAuth: []
       - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkOwner'
+          description: ''
+  /api/auth/delete-account/:
+    post:
+      operationId: auth_delete_account_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/forgot-password/:
+    post:
+      operationId: auth_forgot_password_create
+      description: |-
+        Send a link to choose a new password.
+
+        The answer never says whether the account exists.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '202':
+          description: No response body
+  /api/auth/profile/:
+    patch:
+      operationId: auth_profile_partial_update
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileRequest'
+      security:
+      - cookieAuth: []
       responses:
         '200':
           content:
@@ -25,6 +101,7 @@ paths:
   /api/auth/register/:
     post:
       operationId: auth_register_create
+      description: 'The second step: the account, for whoever opened the link.'
       tags:
       - auth
       requestBody:
@@ -38,6 +115,28 @@ paths:
       - {}
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/auth/reset-password/:
+    post:
+      operationId: auth_reset_password_create
+      description: Every other place they are signed in is signed out.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
           content:
             application/json:
               schema:
@@ -90,6 +189,49 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/auth/sign-up/:
+    post:
+      operationId: auth_sign_up_create
+      description: |-
+        The first step: send a link to the address.
+
+        The answer is the same whether or not the address has an account.
+        Otherwise anyone could find out who uses Tidebill.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '202':
+          description: No response body
+  /api/auth/workspaces/:
+    post:
+      operationId: auth_workspaces_create
+      description: Another business for someone who already has an account.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewWorkspaceRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
   /api/invitations/{token}/:
     get:
       operationId: invitations_retrieve
@@ -306,6 +448,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiKey'
+          description: ''
+  /api/workspaces/{workspace_slug}/close/:
+    post:
+      operationId: workspaces_close_create
+      description: Delete the business and all its records, for everyone.
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseWorkspaceRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
           description: ''
   /api/workspaces/{workspace_slug}/customers/:
     get:
@@ -1679,6 +1848,20 @@ components:
         immediately:
           type: boolean
           default: false
+    ChangePasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+      - current_password
+      - password
     ChangePlanRequest:
       type: object
       properties:
@@ -1695,6 +1878,30 @@ components:
           format: uri
       required:
       - url
+    CloseWorkspaceRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+          maxLength: 128
+        name:
+          type: string
+          minLength: 1
+          description: The business name, typed to confirm.
+          maxLength: 80
+      required:
+      - current_password
+      - name
+    ConfirmRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+      - current_password
     CurrencyEnum:
       enum:
       - GHS
@@ -1803,6 +2010,8 @@ components:
       - reminder_14
       - copy
       - invitation
+      - sign_up
+      - reset
       type: string
       description: |-
         * `invoice` - Invoice
@@ -1811,20 +2020,30 @@ components:
         * `reminder_14` - Reminder, 14 days late
         * `copy` - Copy
         * `invitation` - Invitation
+        * `sign_up` - Sign-up link
+        * `reset` - Password reset
+    EmailRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+      required:
+      - email
     EmailStatusEnum:
       enum:
       - queued
       - sent
       - failed
       - skipped
-      - demo
       type: string
       description: |-
         * `queued` - Waiting to send
         * `sent` - Sent
         * `failed` - Not delivered
         * `skipped` - No longer needed
-        * `demo` - Not sent, demo only
     IntervalEnum:
       enum:
       - month
@@ -1856,17 +2075,12 @@ components:
           type: string
           format: date-time
           readOnly: true
-        link:
-          type: string
-          readOnly: true
-          description: For passing on by hand if the email does not arrive.
       required:
       - created_at
       - email
       - expires_at
       - id
       - invited_by_name
-      - link
       - role
     InvitationRequest:
       type: object
@@ -2070,6 +2284,34 @@ components:
         * `revenue` - Revenue
         * `refunds` - Refunds
         * `fees` - Payment fees
+    LinkKindEnum:
+      enum:
+      - sign_up
+      - reset
+      type: string
+      description: |-
+        * `sign_up` - sign_up
+        * `reset` - reset
+    LinkOwner:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    LinkRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/LinkKindEnum'
+        token:
+          type: string
+          minLength: 1
+          maxLength: 600
+      required:
+      - kind
+      - token
     Member:
       type: object
       properties:
@@ -2141,6 +2383,15 @@ components:
       - name
       - prefix
       - revoked_at
+    NewWorkspaceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - name
     OpenInvitation:
       type: object
       description: What the person holding the link sees.
@@ -2419,6 +2670,13 @@ components:
           maximum: 90
           minimum: 0
           default: 0
+    PatchedProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
     PayableInvoice:
       type: object
       description: Only what the customer already has on their invoice.
@@ -2653,14 +2911,14 @@ components:
     RegisterRequest:
       type: object
       properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 600
         name:
           type: string
           minLength: 1
           maxLength: 120
-        email:
-          type: string
-          format: email
-          minLength: 1
         password:
           type: string
           minLength: 1
@@ -2670,9 +2928,9 @@ components:
           minLength: 1
           maxLength: 80
       required:
-      - email
       - name
       - password
+      - token
       - workspace_name
     RequestRefundRequest:
       type: object
@@ -2698,6 +2956,20 @@ components:
       - payment
       - reason
       - request_id
+    ResetPasswordRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 600
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+      - password
+      - token
     Revenue:
       type: object
       properties:
@@ -2815,15 +3087,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SessionWorkspace'
-        is_demo:
-          type: boolean
-        demo_available:
-          type: boolean
         registration_open:
           type: boolean
+        contact_email:
+          type: string
       required:
-      - demo_available
-      - is_demo
+      - contact_email
       - registration_open
       - user
       - workspaces
@@ -2850,6 +3119,7 @@ components:
         password:
           type: string
           minLength: 1
+          maxLength: 128
       required:
       - email
       - password

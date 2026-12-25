@@ -1,4 +1,4 @@
-"""Email to customers and invited teammates, in two steps.
+"""Email to customers, teammates and account holders, in two steps.
 
 1. An Email row is saved in the same transaction as the invoice or
    invitation. Either both exist or neither does.
@@ -20,6 +20,9 @@ from django.core import mail
 from django.db import transaction
 from django.utils import timezone
 
+from accounts import links
+from accounts.models import User
+from config import runner
 from workspaces.models import Role
 from workspaces.services import record
 
@@ -45,6 +48,15 @@ REMINDERS = [
     (7, Kind.REMINDER_7),
     (14, Kind.REMINDER_14),
 ]  # Days after the due date.
+ACCOUNT = [Kind.SIGN_UP, Kind.RESET]
+# Links older than this are not worth sending.
+ACCOUNT_LASTS = timedelta(hours=1)
+# Nobody can fill a stranger's inbox by typing their address.
+MAX_TO_ONE_ADDRESS = 3
+# The mail service allows so many a day. Some are kept for sign-ups and
+# password resets, so that busy businesses cannot lock people out.
+KEPT_FOR_ACCOUNTS = 0.3
+TRY_LIMIT_AGAIN = timedelta(hours=1)
 
 
 # Step 1: queue
@@ -52,25 +64,44 @@ REMINDERS = [
 
 def queue_email(invoice, kind, *, to):
     """Call inside the transaction that makes the email necessary."""
-    status = Status.DEMO if invoice.workspace.is_demo else Status.QUEUED
-    return Email.objects.create(
-        workspace=invoice.workspace,
-        invoice=invoice,
-        kind=kind,
-        to=to,
-        status=status,
+    return _queue(
+        workspace=invoice.workspace, invoice=invoice, kind=kind, to=to
     )
 
 
 def queue_invitation(invitation):
-    status = Status.DEMO if invitation.workspace.is_demo else Status.QUEUED
-    return Email.objects.create(
+    return _queue(
         workspace=invitation.workspace,
         invitation=invitation,
         kind=Kind.INVITATION,
         to=invitation.email,
-        status=status,
     )
+
+
+def queue_account_email(kind, *, to):
+    """Send a link to an address someone typed.
+
+    It is saved even if no account has the address. That is found out
+    when sending, so the visitor cannot tell from the answer or from
+    how long it took.
+    """
+    lately = Email.objects.filter(
+        workspace=None, to=to, created_at__gt=timezone.now() - ACCOUNT_LASTS
+    )
+    if lately.count() < MAX_TO_ONE_ADDRESS:
+        _queue(kind=kind, to=to)
+
+
+def _queue(**details):
+    email = Email.objects.create(**details)
+    transaction.on_commit(runner.wake)
+    return email
+
+
+def forget_old_account_emails():
+    """Not everyone who types an address goes on to use Tidebill."""
+    old = timezone.now() - timedelta(days=7)
+    Email.objects.filter(workspace=None, created_at__lt=old).delete()
 
 
 def queue_reminders(*, today=None, invoices=None):
@@ -142,12 +173,27 @@ def send_due_emails(*, limit=200):
         email = _claim(now)
         if email is None:
             break
-        if email.status == Status.QUEUED:
+        if email.status == Status.QUEUED and not email.over_limit:
             if _send(email):
                 sent += 1
             else:
                 failed += 1
     return sent, failed
+
+
+def seconds_until_next(*, at_most):
+    if "default" not in mail.mailers:
+        return at_most
+    next_at = (
+        Email.objects.filter(status=Status.QUEUED)
+        .order_by("send_after")
+        .values_list("send_after", flat=True)
+        .first()
+    )
+    if next_at is None:
+        return at_most
+    wait = (next_at - timezone.now()).total_seconds()
+    return min(max(wait, 1), at_most)
 
 
 @transaction.atomic
@@ -169,17 +215,39 @@ def _claim(now):
     )
     if email is None:
         return None
+    email.over_limit = False
     if not _still_needed(email):
         email.status = Status.SKIPPED
     elif (
         email.attempts >= MAX_ATTEMPTS
     ):  # The worker died during the last attempt.
         _give_up(email, "The last attempt did not finish.")
+    elif _over_the_limit(email):
+        email.over_limit = True
+        email.send_after = timezone.now() + TRY_LIMIT_AGAIN
     else:
         email.attempts += 1
         email.send_after = timezone.now() + CLAIM
     email.save()
     return email
+
+
+def _over_the_limit(email):
+    """Hold back a business that sends too much.
+
+    Anyone can sign up, so one account must not be able to use up the
+    day's email for everyone, or send spam in bulk.
+    """
+    if email.workspace_id is None:
+        return False
+    lately = Email.objects.filter(
+        status=Status.SENT, sent_at__gt=timezone.now() - timedelta(days=1)
+    )
+    theirs = lately.filter(workspace=email.workspace_id).count()
+    if theirs >= settings.EMAILS_PER_WORKSPACE:
+        return True
+    shared = settings.EMAILS_PER_DAY * (1 - KEPT_FOR_ACCOUNTS)
+    return lately.exclude(workspace=None).count() >= shared
 
 
 def _still_needed(email):
@@ -188,6 +256,10 @@ def _still_needed(email):
     The invoice may have been paid or voided, or the invitation
     withdrawn, while the email waited.
     """
+    if email.kind in ACCOUNT:
+        if email.created_at < timezone.now() - ACCOUNT_LASTS:
+            return False
+        return email.kind == Kind.SIGN_UP or _account(email) is not None
     if email.kind == Kind.INVITATION:
         return email.invitation.is_open
     if email.kind in (Kind.INVOICE, Kind.COPY):
@@ -200,8 +272,8 @@ def _send(email):
 
     If the process dies between the two, the email goes out again after
     CLAIM. Email has no way to rule that out. A rare second copy is
-    better than an invoice nobody received, and the Message-ID stays the
-    same so mail programs can spot the duplicate.
+    better than an invoice nobody received. Over SMTP the Message-ID
+    stays the same, so mail programs can spot the duplicate.
     """
     try:
         _message(email).send()
@@ -251,7 +323,9 @@ def _is_permanent(error):
 
 def _give_up(email, reason):
     email.status, email.last_error = Status.FAILED, reason
-    if email.kind == Kind.INVITATION:
+    if email.kind in ACCOUNT:
+        logger.error("Could not send email %s: %s", email.pk, reason)
+    elif email.kind == Kind.INVITATION:
         record(email.workspace, None, "invitation.could_not_email", email.to)
     else:
         record(
@@ -289,11 +363,54 @@ def _message_id(email):
 
 
 def _message(email):
-    return (
-        _invitation_message(email)
-        if email.kind == Kind.INVITATION
-        else _invoice_message(email)
+    if email.kind in ACCOUNT:
+        return _account_message(email)
+    if email.kind == Kind.INVITATION:
+        return _invitation_message(email)
+    return _invoice_message(email)
+
+
+def _account(email):
+    return User.objects.filter(email=email.to, is_active=True).first()
+
+
+def _account_message(email):
+    """The link is made here, so it is never stored."""
+    user = _account(email)
+    if user:
+        text = (
+            "Choose a new password for your Tidebill account:"
+            f" {links.reset_url(user)}\n\nThe link works once, for one hour."
+        )
+        if email.kind == Kind.SIGN_UP:
+            subject = "You already have a Tidebill account"
+            text = (
+                "Someone, probably you, tried to sign up with this address,"
+                " which already has an account. You can sign in here:"
+                f" {settings.SITE_URL}/\n\nForgotten your password? {text}"
+            )
+        else:
+            subject = "Choose a new Tidebill password"
+    else:
+        subject = "Finish signing up for Tidebill"
+        text = (
+            "Open this link to choose a password and name your business:"
+            f" {links.sign_up_url(email.to)}\n\nIt works once, for 24 hours."
+        )
+    return mail.EmailMessage(
+        subject=subject,
+        body=(
+            f"{text}\n\nIf this was not you, ignore this email. Nothing"
+            " will change.\n"
+        ),
+        from_email=_from_tidebill(),
+        to=[email.to],
+        headers=_message_id(email),
     )
+
+
+def _from_tidebill():
+    return formataddr(("Tidebill", parseaddr(settings.DEFAULT_FROM_EMAIL)[1]))
 
 
 def _invitation_message(email):
@@ -315,9 +432,7 @@ def _invitation_message(email):
             f" {format_day(invitation.expires_at.date())}. If you were not"
             " expecting this, you can ignore it.\n"
         ),
-        from_email=formataddr(
-            ("Tidebill", parseaddr(settings.DEFAULT_FROM_EMAIL)[1])
-        ),
+        from_email=_from_tidebill(),
         to=[email.to],
         headers=_message_id(email),
     )

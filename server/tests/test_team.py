@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from billing import emails
 from billing.models import Email
-from workspaces import demo, team
+from workspaces import team
 from workspaces.models import ApiKey, Invitation, Membership, Role
 
 from .conftest import PASSWORD
@@ -32,8 +32,22 @@ def invite(business, email="nia@new.test", role="viewer", client=None):
     )
 
 
+def link_of(response):
+    return team.invitation_url(
+        Invitation.objects.get(pk=response.json()["id"])
+    )
+
+
 def path_of(response):
-    return f"/api/invitations/{response.json()['link'].rsplit('/', 1)[1]}/"
+    return f"/api/invitations/{link_of(response).rsplit('/', 1)[1]}/"
+
+
+def test_the_owner_never_sees_the_link(acme):
+    """With it they could make an account in someone else's name."""
+    response = invite(acme)
+    token = link_of(response).rsplit("/", 1)[1]
+    listed = acme.owner_client.get(acme.url("invitations/"))
+    assert token not in response.content.decode() + listed.content.decode()
 
 
 def member(business, role):
@@ -64,10 +78,7 @@ def test_the_email_holds_the_link(acme):
     response = invite(acme)
     assert emails.send_due_emails() == (1, 0)
     [message] = mail.outbox
-    assert (
-        message.to == ["nia@new.test"]
-        and response.json()["link"] in message.body
-    )
+    assert message.to == ["nia@new.test"] and link_of(response) in message.body
     assert "acme owner has invited you to acme" in message.body
 
 
@@ -169,31 +180,6 @@ def test_invitations_that_make_no_sense(acme, settings):
     assert invite(acme).status_code == 201  # The first one ran out.
     assert invite(acme, "not-an-email").status_code == 400
     assert invite(acme, "x@y.test", "admin").status_code == 400
-
-
-def test_the_demo_account_cannot_be_given_a_second_workspace(
-    acme, settings, monkeypatch
-):
-    """If it could, any owner would be able to close the public demo."""
-    settings.DEMO_ENABLED = True
-    monkeypatch.setattr(demo, "DAYS", 20)
-    demo.build_demo()
-    assert invite(acme, demo.VISITOR_EMAIL).status_code == 409
-    old = Invitation.objects.create(
-        workspace=acme.workspace,
-        email=demo.VISITOR_EMAIL,
-        role="viewer",
-        expires_at=timezone.now() + timedelta(days=1),
-    )
-    client = APIClient()
-    client.post("/api/auth/demo/")
-    assert (
-        client.post(
-            f"/api/invitations/{team._signer.sign(str(old.pk))}/"
-        ).status_code
-        == 409
-    )
-    assert demo.demo_visitor()
 
 
 def test_invitations_are_rate_limited(acme):

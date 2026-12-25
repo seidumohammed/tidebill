@@ -32,9 +32,13 @@ env = os.environ | {
     ),
     "DATABASE_URL": f"{DATABASE}tidebill_live",
     "ALLOWED_HOSTS": "localhost",
+    "SITE_URL": "http://localhost:8040",
     "CSRF_TRUSTED_ORIGINS": "http://localhost:8040",
-    "DEMO_ENABLED": "true",
-    "REGISTRATION_OPEN": "false",
+    "REGISTRATION_OPEN": "true",
+    "CONTACT_EMAIL": "help@example.com",
+    # Emails, with their links, are printed in this terminal.
+    "EMAIL_URL": "consolemail://",
+    "BREVO_API_KEY": "",
     "ADMIN_ENABLED": "false",
     "SECURE_SSL_REDIRECT": "false",
     # server/.env may hold the stand-in, which live settings refuse.

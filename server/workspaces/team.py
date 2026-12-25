@@ -19,7 +19,6 @@ from django.utils import timezone
 from accounts.models import User
 from billing.emails import queue_invitation
 
-from .demo import PEOPLE
 from .models import ApiKey, Invitation, Membership, Role, Workspace
 from .services import record
 
@@ -33,7 +32,7 @@ class TeamError(Exception):
     """The request is well formed but not allowed right now."""
 
 
-def _lock_as_owner(workspace, actor):
+def lock_as_owner(workspace, actor):
     Workspace.objects.select_for_update(no_key=True).get(pk=workspace.pk)
     if not workspace.memberships.filter(user=actor, role=Role.OWNER).exists():
         raise TeamError("You are no longer an owner of this workspace.")
@@ -44,7 +43,7 @@ def _lock_as_owner(workspace, actor):
 
 @transaction.atomic
 def change_role(membership, role, *, actor):
-    _lock_as_owner(membership.workspace, actor)
+    lock_as_owner(membership.workspace, actor)
     membership = (
         Membership.objects.select_related("workspace", "user")
         .filter(pk=membership.pk)
@@ -68,7 +67,7 @@ def change_role(membership, role, *, actor):
 
 @transaction.atomic
 def remove_member(membership, *, actor):
-    _lock_as_owner(membership.workspace, actor)
+    lock_as_owner(membership.workspace, actor)
     membership = (
         Membership.objects.select_related("workspace", "user")
         .filter(pk=membership.pk)
@@ -98,6 +97,10 @@ def _lose_ownership(membership):
             "A workspace needs at least one owner. Make someone else an owner"
             " first."
         )
+    end_what_an_owner_made(workspace, user)
+
+
+def end_what_an_owner_made(workspace, user):
     now = timezone.now()
     workspace.api_keys.filter(created_by=user, revoked_at=None).update(
         revoked_at=now
@@ -111,6 +114,11 @@ def _lose_ownership(membership):
 
 
 def invitation_url(invitation):
+    """For the invited person's inbox only.
+
+    Opening it proves the address is theirs. If the owner could see it,
+    they could make an account in someone else's name.
+    """
     return f"{settings.SITE_URL}/invite/{_signer.sign(str(invitation.pk))}"
 
 
@@ -126,23 +134,10 @@ def invitation_from_token(token):
     return invitation if invitation and invitation.is_open else None
 
 
-def _is_demo_account(email):
-    """Say whether an address belongs to the public demo.
-
-    The demo closes if its visitor can reach a second workspace, so
-    nobody may invite them.
-    """
-    return email in {address for address, _, _ in PEOPLE}
-
-
 @transaction.atomic
 def invite(workspace, *, email, role, actor):
     email = email.strip().lower()
-    _lock_as_owner(workspace, actor)
-    if _is_demo_account(email):
-        raise TeamError(
-            "This address belongs to the demo and cannot be invited."
-        )
+    lock_as_owner(workspace, actor)
     if workspace.memberships.filter(user__email=email).exists():
         raise TeamError("This person is already in the workspace.")
     earlier = workspace.invitations.filter(
@@ -171,7 +166,7 @@ def invite(workspace, *, email, role, actor):
 
 @transaction.atomic
 def withdraw_invitation(invitation, *, actor):
-    _lock_as_owner(invitation.workspace, actor)
+    lock_as_owner(invitation.workspace, actor)
     invitation = Invitation.objects.select_for_update(no_key=True).get(
         pk=invitation.pk
     )
@@ -206,8 +201,6 @@ def accept_invitation(invitation, *, user=None, name="", password=""):
             f"This invitation is for {invitation.email}. Sign out, then open"
             " the link again."
         )
-    if _is_demo_account(user.email):
-        raise TeamError("The demo account cannot join a workspace.")
     invitation.accepted_at = timezone.now()
     invitation.save(update_fields=["accepted_at"])
     _, joined = Membership.objects.get_or_create(
@@ -243,7 +236,7 @@ def create_api_key(workspace, *, name, can_write, actor):
 
     The key is never shown again.
     """
-    _lock_as_owner(workspace, actor)
+    lock_as_owner(workspace, actor)
     if workspace.api_keys.filter(revoked_at=None).count() >= MAX_KEYS:
         raise TeamError(
             f"A workspace can have {MAX_KEYS} keys. Revoke one first."
@@ -264,7 +257,7 @@ def create_api_key(workspace, *, name, can_write, actor):
 
 @transaction.atomic
 def revoke_api_key(api_key, *, actor):
-    _lock_as_owner(api_key.workspace, actor)
+    lock_as_owner(api_key.workspace, actor)
     api_key.refresh_from_db()
     if not api_key.revoked_at:
         api_key.revoked_at = timezone.now()

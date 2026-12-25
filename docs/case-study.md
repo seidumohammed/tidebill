@@ -1,8 +1,8 @@
 # Case study: Tidebill
 
-Tidebill is a subscription billing platform for small software businesses. I built it as a portfolio project to practise the parts of billing that are easy to get wrong. It uses made-up data and has no real customers.
+Tidebill is a subscription billing platform for small software businesses. I built it to get the parts of billing right that are easy to get wrong.
 
-**Live demo:** [tidebill.onrender.com](https://tidebill.onrender.com)
+**Live:** [tidebill.onrender.com](https://tidebill.onrender.com)
 
 **Stack:** Django, Django REST Framework, PostgreSQL, Celery, Redis, React, TypeScript.
 
@@ -12,7 +12,7 @@ A small business that sells subscriptions has to send the right invoice on the r
 
 The features are common. The hard part is staying correct when two things happen at once, when a job stops halfway, or when another company's service does not answer.
 
-## Four hard parts
+## Five hard parts
 
 ### 1. Billing that is safe to run twice
 
@@ -38,21 +38,30 @@ With 4,000 customers and 72,000 invoices the report took about 0.9 seconds on my
 
 Removing a person from a team sounds like deleting one row. But an owner may have created API keys or sent invitations that still work, and either could let them back in. Removing an owner, or lowering their role, now ends those too, in the same transaction. Two owners removing each other at the same moment cannot leave a workspace without one, because both changes lock the workspace first.
 
+### 5. Opening it to strangers
+
+The first version online was a view-only demo. Letting anyone sign up raised new questions.
+
+- **Whose address is it?** An account is made only after someone opens the link sent to the address. While checking this I found that a business owner could copy an invitation link and make an account in the invited person's name. Those links now go only to the invited person's inbox.
+- **Who uses Tidebill?** Sign-up and password reset give the same answer, after the same work, whether or not the account exists.
+- **Could it be used for spam?** Each business has a daily email limit, and part of the day's email is kept for sign-ups and password resets.
+- **Can people leave?** Owners can delete a business, and anyone can delete their account. Records that others keep stay, without the person's name or address.
+
 ## How it was tested
 
-- 267 server tests and 21 interface tests, run on every pull request with a real PostgreSQL and Redis.
+- 311 server tests and 21 interface tests, run on every pull request with a real PostgreSQL and Redis.
 - Tests that start the same action several times at once, for payments, refunds, invoices and invitations.
 - For the main safeguards, I removed each one in a copy of the code and confirmed that a test failed. A test that still passes without the safeguard proves nothing.
 
 ## What it does not do
 
-- Payments were tested with a stand-in that copies Paystack's published examples, not with Paystack itself. The app refuses a live key.
+- Payments were tested with a stand-in that copies Paystack's published examples, not with Paystack itself. Online payments are off on the live site, and the app refuses a live key.
 - Real email delivery and real Sentry reports have not been tested.
 - It does not calculate tax, save cards, or charge for part of a month when a plan changes.
-- On free hosting, jobs run when the app wakes instead of on a schedule.
+- On free hosting the app sleeps. It is woken once a day to do the billing, so an invoice can go out some hours later than it would on an always-on server.
 
 ## What I would do next
 
-1. Test with a real Paystack test account.
-2. Run the worker and scheduler on an always-on server.
+1. Let each business connect its own Paystack account.
+2. Move to an always-on server with its own backups.
 3. Save finished months of revenue once a workspace is large enough to need it.
