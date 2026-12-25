@@ -150,15 +150,12 @@ def test_a_second_click_opens_the_same_checkout(invoice, paystack):
     assert invoice.payments.count() == 1
 
 
-@pytest.mark.parametrize("why", ["no key", "demo", "currency", "void"])
+@pytest.mark.parametrize("why", ["no key", "currency", "void"])
 def test_invoices_that_cannot_be_paid_online(
     acme, invoice, paystack, settings, why
 ):
     if why == "no key":
         settings.PAYSTACK_SECRET_KEY = ""
-    elif why == "demo":
-        invoice.workspace.is_demo = True
-        invoice.workspace.save()
     elif why == "currency":
         Invoice.objects.update(currency="EUR")
     else:

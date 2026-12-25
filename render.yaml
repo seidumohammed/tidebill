@@ -1,4 +1,4 @@
-# Render reads this file to create the live demo. The database is on Neon, because Render's own free
+# Render reads this file to create the live site. The database is on Neon, because Render's own free
 # database is deleted after about 30 days.
 services:
   - type: web
@@ -14,13 +14,18 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false # Render asks for this once. Paste the Neon connection string.
-      - key: DEMO_ENABLED
-        value: "true"
+      # Registration opens only once the next three are set too. For an app that already exists,
+      # Render does not ask for them: add them by hand under Environment. See docs/go-live.md.
       - key: REGISTRATION_OPEN
-        value: "false"
+        value: "true"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false # The sender address you confirmed in Brevo.
+      - key: CONTACT_EMAIL
+        sync: false # Shown to everyone on the privacy page.
       - key: ADMIN_ENABLED
         value: "false"
-      # Online payment stays off until PAYSTACK_SECRET_KEY is added by hand. See docs/go-live.md.
       # Crash reports stay off until SENTRY_DSN is added by hand. See docs/go-live.md.
       - key: BEHIND_PROXY
         value: "true"

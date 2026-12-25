@@ -29,9 +29,10 @@ if render_host := env(
 
 # Each of these opens something to the public, so each is off unless
 # switched on.
-DEMO_ENABLED = env.bool("DEMO_ENABLED", default=False)
 REGISTRATION_OPEN = env.bool("REGISTRATION_OPEN", default=False)
 ADMIN_ENABLED = env.bool("ADMIN_ENABLED", default=DEBUG)
+# Shown on the privacy page. Registration stays closed without it.
+CONTACT_EMAIL = env("CONTACT_EMAIL", default="")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -140,9 +141,10 @@ SITE_URL = env(
     ),
 ).rstrip("/")
 
-# Online payments are on when a test key is set. Live keys are refused:
-# this is a demonstration project, and taking real money for other
-# businesses would need an account for each of them.
+# Online payments work only in development, with a test key. Live keys
+# are refused, because money for many businesses would arrive in one
+# Paystack account. A live server ignores even a test key, or anyone
+# could settle a real invoice with a test card.
 PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="")
 PAYSTACK_WEBHOOK_SECRET = env("PAYSTACK_WEBHOOK_SECRET", default="")
 PAYSTACK_URL = env("PAYSTACK_URL", default="https://api.paystack.co").rstrip(
@@ -152,17 +154,27 @@ if PAYSTACK_SECRET_KEY and not PAYSTACK_SECRET_KEY.startswith("sk_test_"):
     raise ImproperlyConfigured(
         "PAYSTACK_SECRET_KEY must be a test key, starting with sk_test_."
     )
+if not DEBUG:
+    PAYSTACK_SECRET_KEY = ""
 if PAYSTACK_URL != "https://api.paystack.co" and not DEBUG:
     raise ImproperlyConfigured(
         "PAYSTACK_URL can only be changed in development."
     )
 
-# Without EMAIL_URL nothing is sent, and emails wait in the database.
+# Without one of these, nothing is sent and emails wait in the database.
+# Brevo works where the usual mail ports are blocked, as on free Render.
 MAILERS = {}
+EMAILS_PER_DAY = env.int("EMAILS_PER_DAY", default=300)
+EMAILS_PER_WORKSPACE = env.int("EMAILS_PER_WORKSPACE", default=50)
 DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL", default="billing@tidebill.example"
 )
-if env("EMAIL_URL", default=""):
+if env("BREVO_API_KEY", default=""):
+    MAILERS["default"] = {
+        "BACKEND": "config.brevo.BrevoBackend",
+        "OPTIONS": {"api_key": env("BREVO_API_KEY")},
+    }
+elif env("EMAIL_URL", default=""):
     _mail = env.email_url("EMAIL_URL")
     MAILERS["default"] = {"BACKEND": _mail["EMAIL_BACKEND"]}
     if _mail["EMAIL_BACKEND"].endswith("smtp.EmailBackend"):
@@ -177,6 +189,7 @@ if env("EMAIL_URL", default=""):
         }
 
 AUTH_USER_MODEL = "accounts.User"
+PASSWORD_RESET_TIMEOUT = 60 * 60
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": (
@@ -214,12 +227,16 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "config.pagination.Pages",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_RATES": {
-        "sign_in": "10/min",
-        "register": "10/hour",
-        "demo": "60/min",
+        # The first five are shared by all visitors. See NUM_PROXIES.
+        "sign_in": "60/min",
+        "sign_up": "30/hour",
+        "forgot_password": "30/hour",
+        "link": "60/min",
+        "invitation": "30/min",
+        "sign_in_account": "20/hour",
+        "confirm": "10/min",
         "send_email": "30/hour",
         "invite": "20/hour",
-        "invitation": "30/min",
         "api_key": "120/min",
         "pay_page": "120/min",
         "pay_action": "30/min",

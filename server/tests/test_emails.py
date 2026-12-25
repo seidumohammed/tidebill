@@ -231,15 +231,6 @@ def test_one_bad_email_does_not_stop_the_rest(acme, bill, monkeypatch):
     assert emails.send_due_emails() == (1, 1)
 
 
-def test_demo_workspaces_never_send_email(acme, bill):
-    Workspace.objects.filter(pk=acme.workspace.pk).update(is_demo=True)
-    acme.customer.refresh_from_db()
-    bill(1)
-    emails.queue_reminders()
-    assert emails.send_due_emails() == (0, 0) and mail.outbox == []
-    assert set(Email.objects.values_list("status", flat=True)) == {"demo"}
-
-
 def test_without_a_mail_server_emails_wait(bill, settings):
     bill()
     settings.MAILERS = {}

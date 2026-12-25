@@ -120,13 +120,15 @@ const EMAIL_KIND: Record<InvoiceEmail["kind"], string> = {
   reminder_14: "Final reminder",
   copy: "Copy",
   invitation: "Invitation",
+  sign_up: "Sign-up link",
+  reset: "Password reset",
 };
 
 function emailStatus(email: InvoiceEmail) {
   if (email.status === "sent" && email.sent_at) return `Sent ${formatMoment(email.sent_at)}`;
   if (email.status === "failed") return "Not delivered";
   if (email.status === "skipped") return "No longer needed";
-  return email.status === "demo" ? "Not sent, demo only" : "Waiting to send";
+  return "Waiting to send";
 }
 
 type DetailsProps = { invoice: Invoice; onChange: (invoice: Invoice) => void; onClose: () => void };

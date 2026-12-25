@@ -1,7 +1,8 @@
 from rest_framework import serializers
 
+from accounts.serializers import ConfirmSerializer, no_links
+
 from .models import Activity, ApiKey, Invitation, Membership, Role
-from .team import invitation_url
 
 
 class ActivitySerializer(serializers.ModelSerializer):
@@ -40,10 +41,6 @@ class ChangeRoleSerializer(serializers.Serializer):
 
 
 class InvitationSerializer(serializers.ModelSerializer):
-    link = serializers.SerializerMethodField(
-        help_text="For passing on by hand if the email does not arrive."
-    )
-
     class Meta:
         model = Invitation
         fields = [
@@ -53,7 +50,6 @@ class InvitationSerializer(serializers.ModelSerializer):
             "invited_by_name",
             "created_at",
             "expires_at",
-            "link",
         ]
         read_only_fields = [
             "id",
@@ -61,9 +57,6 @@ class InvitationSerializer(serializers.ModelSerializer):
             "created_at",
             "expires_at",
         ]
-
-    def get_link(self, invitation) -> str:
-        return invitation_url(invitation)
 
 
 class OpenInvitationSerializer(serializers.Serializer):
@@ -79,9 +72,17 @@ class OpenInvitationSerializer(serializers.Serializer):
 class AcceptInvitationSerializer(serializers.Serializer):
     """Needed only when the invited person has no account yet."""
 
-    name = serializers.CharField(max_length=120, required=False)
+    name = serializers.CharField(
+        max_length=120, required=False, validators=[no_links]
+    )
     password = serializers.CharField(
         trim_whitespace=False, max_length=128, required=False
+    )
+
+
+class CloseWorkspaceSerializer(ConfirmSerializer):
+    name = serializers.CharField(
+        max_length=80, help_text="The business name, typed to confirm."
     )
 
 

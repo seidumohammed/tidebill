@@ -117,7 +117,18 @@ dialog footer { display: flex; justify-content: flex-end; gap: 0.6rem; }
   .figures dd { font-size: 1.7rem; }
 }
 
-.demo { display: grid; gap: 0.6rem; padding-bottom: 1.4rem; border-bottom: 1px solid var(--line); }
+.divided { padding-top: 1.4rem; border-top: 1px solid var(--line); }
+.small { font-size: 0.9rem; }
+input[readonly] { background: var(--canvas); color: var(--muted); }
+.page-narrow { max-width: 44rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) 1.2rem; }
+.settings { max-width: 32rem; }
+.settings section { display: grid; gap: 1rem; padding-block: 1.6rem; border-top: 1px solid var(--line); }
+.settings section > * { justify-self: start; }
+.settings section > form, .settings section > p { width: 100%; }
+.settings form button { justify-self: start; }
+.legal { display: grid; gap: 1rem; }
+.legal h2 { margin-top: 0.8rem; }
+.legal ul { list-style: disc; padding-left: 1.3rem; display: grid; gap: 0.4rem; }
 h3 { margin: 0; font-size: 1rem; }
 .block { display: block; }
 .nowrap { white-space: nowrap; }

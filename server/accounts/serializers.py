@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
@@ -5,6 +7,8 @@ from rest_framework import serializers
 from workspaces.models import Membership
 
 from .models import User
+
+LINK = re.compile(r"://|\bwww\.", re.IGNORECASE)
 
 
 def check_password(email, *, name, password):
@@ -14,6 +18,20 @@ def check_password(email, *, name, password):
         raise serializers.ValidationError(
             {"password": error.messages}
         ) from error
+
+
+def no_links(value):
+    """These names appear in emails to people who never signed up.
+
+    A web address in one would let a stranger send links through us.
+    """
+    if LINK.search(value):
+        raise serializers.ValidationError("Leave out web addresses.")
+
+
+class PasswordField(serializers.CharField):
+    def __init__(self, **options):
+        super().__init__(trim_whitespace=False, max_length=128, **options)
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -34,32 +52,57 @@ class SessionWorkspaceSerializer(serializers.ModelSerializer):
 class SessionSerializer(serializers.Serializer):
     user = UserSerializer(allow_null=True)
     workspaces = SessionWorkspaceSerializer(many=True)
-    is_demo = serializers.BooleanField()
-    demo_available = serializers.BooleanField()
     registration_open = serializers.BooleanField()
+    contact_email = serializers.CharField(allow_blank=True)
 
 
 class SignInSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    password = serializers.CharField(trim_whitespace=False)
+    password = PasswordField()
+
+
+class EmailSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+    def validate_email(self, value):
+        return value.lower()
+
+
+class LinkSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=["sign_up", "reset"])
+    token = serializers.CharField(max_length=600)
+
+
+class LinkOwnerSerializer(serializers.Serializer):
+    email = serializers.EmailField()
 
 
 class RegisterSerializer(serializers.Serializer):
-    name = serializers.CharField(max_length=120)
-    email = serializers.EmailField()
-    password = serializers.CharField(trim_whitespace=False, max_length=128)
-    workspace_name = serializers.CharField(max_length=80)
+    token = serializers.CharField(max_length=600)
+    name = serializers.CharField(max_length=120, validators=[no_links])
+    password = PasswordField()
+    workspace_name = serializers.CharField(
+        max_length=80, validators=[no_links]
+    )
 
-    def validate_email(self, value):
-        value = value.lower()
-        if User.objects.filter(email=value).exists():
-            raise serializers.ValidationError(
-                "An account with this email already exists."
-            )
-        return value
 
-    def validate(self, data):
-        check_password(
-            data["email"], name=data["name"], password=data["password"]
-        )
-        return data
+class ResetPasswordSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=600)
+    password = PasswordField()
+
+
+class ProfileSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120, validators=[no_links])
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = PasswordField()
+    password = PasswordField()
+
+
+class ConfirmSerializer(serializers.Serializer):
+    current_password = PasswordField()
+
+
+class NewWorkspaceSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=80, validators=[no_links])

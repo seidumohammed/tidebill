@@ -1,10 +1,7 @@
-from datetime import timedelta
-
-from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
-from workspaces.demo import build_demo
+from billing.emails import forget_old_account_emails
 
 
 class Command(BaseCommand):
@@ -16,13 +13,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         call_command("migrate", interactive=False, verbosity=1)
         call_command("clearsessions")
-        if settings.DEMO_ENABLED:
-            built = build_demo(rebuild_after=timedelta(days=7))
-            self.stdout.write(
-                "Demo workspace built."
-                if built
-                else "Demo workspace is up to date."
-            )
+        forget_old_account_emails()
         # A free server has no worker, so the jobs catch up whenever the
         # server wakes.
         try:

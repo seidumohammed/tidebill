@@ -19,7 +19,7 @@ def fast_and_isolated(settings):
     ]
     settings.SECURE_SSL_REDIRECT = False
     settings.REGISTRATION_OPEN = True
-    settings.DEMO_ENABLED = False
+    settings.CONTACT_EMAIL = "help@tidebill.test"
     settings.PAYSTACK_SECRET_KEY = settings.PAYSTACK_WEBHOOK_SECRET = ""
     settings.PAYSTACK_URL = "https://api.paystack.co"
     settings.MAILERS = {

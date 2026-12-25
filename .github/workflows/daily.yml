@@ -1,0 +1,17 @@
+# The free host sleeps when nobody visits, and a sleeping app sends no invoices. One visit each
+# morning wakes it, and it does the day's billing as it starts. GitHub stops schedules like this one
+# after 60 days without a change to the repository, and emails the owner first.
+name: Daily billing
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -sSf --max-time 120 --retry 5 --retry-all-errors https://tidebill.onrender.com/healthz

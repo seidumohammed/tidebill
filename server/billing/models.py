@@ -535,9 +535,10 @@ class LedgerPosting(models.Model):
 
 
 class Email(models.Model):
-    """An email about an invoice or an invitation.
+    """An email about an invoice, an invitation or an account.
 
-    It is saved before it is sent. See billing.emails.
+    It is saved before it is sent. See billing.emails. Emails about an
+    account belong to no workspace.
     """
 
     class Kind(models.TextChoices):
@@ -547,17 +548,18 @@ class Email(models.Model):
         REMINDER_14 = "reminder_14", "Reminder, 14 days late"
         COPY = "copy", "Copy"
         INVITATION = "invitation", "Invitation"
+        SIGN_UP = "sign_up", "Sign-up link"
+        RESET = "reset", "Password reset"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Waiting to send"
         SENT = "sent", "Sent"
         FAILED = "failed", "Not delivered"
         SKIPPED = "skipped", "No longer needed"
-        DEMO = "demo", "Not sent, demo only"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     workspace = models.ForeignKey(
-        Workspace, on_delete=models.CASCADE, related_name="emails"
+        Workspace, null=True, on_delete=models.CASCADE, related_name="emails"
     )
     invoice = models.ForeignKey(
         Invoice, null=True, on_delete=models.CASCADE, related_name="emails"
@@ -591,11 +593,24 @@ class Email(models.Model):
             ),
             models.CheckConstraint(
                 condition=models.Q(
-                    kind="invitation", invitation__isnull=False, invoice=None
+                    kind="invitation",
+                    workspace__isnull=False,
+                    invitation__isnull=False,
+                    invoice=None,
+                )
+                | models.Q(
+                    kind__in=["sign_up", "reset"],
+                    workspace=None,
+                    invitation=None,
+                    invoice=None,
                 )
                 | (
-                    ~models.Q(kind="invitation")
-                    & models.Q(invitation=None, invoice__isnull=False)
+                    ~models.Q(kind__in=["invitation", "sign_up", "reset"])
+                    & models.Q(
+                        workspace__isnull=False,
+                        invitation=None,
+                        invoice__isnull=False,
+                    )
                 ),
                 name="email_has_one_subject",
             ),
@@ -610,6 +625,11 @@ class Email(models.Model):
                 fields=["send_after"],
                 condition=models.Q(status="queued"),
                 name="email_waiting",
+            ),
+            models.Index(
+                fields=["sent_at"],
+                condition=models.Q(status="sent"),
+                name="email_sent_lately",
             ),
         ]
 

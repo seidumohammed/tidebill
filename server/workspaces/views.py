@@ -14,16 +14,19 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from accounts.serializers import SessionSerializer, check_password
-from accounts.views import session_response, sign_in
+from accounts.throttles import ConfirmThrottle
+from accounts.views import confirm_password, session_response, sign_in
 from config.errors import ConflictError
 
 from . import team
 from .access import OwnerMixin, WorkspaceMixin
+from .closing import close_workspace
 from .models import ApiKey, Invitation, Membership
 from .serializers import (
     AcceptInvitationSerializer,
     ApiKeySerializer,
     ChangeRoleSerializer,
+    CloseWorkspaceSerializer,
     InvitationSerializer,
     MemberSerializer,
     NewApiKeySerializer,
@@ -74,6 +77,25 @@ class TeamErrorMixin:
         if isinstance(exc, team.TeamError):
             exc = ConflictError(str(exc))
         return super().handle_exception(exc)
+
+
+class CloseView(TeamErrorMixin, OwnerMixin, APIView):
+    throttle_classes = [ConfirmThrottle]
+
+    @extend_schema(
+        request=CloseWorkspaceSerializer, responses=SessionSerializer
+    )
+    def post(self, request, **kwargs):
+        """Delete the business and all its records, for everyone."""
+        form = CloseWorkspaceSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        if form.validated_data["name"] != self.workspace.name.strip():
+            raise ValidationError(
+                {"name": ["This is not the name of the business."]}
+            )
+        confirm_password(request, form.validated_data["current_password"])
+        close_workspace(self.workspace, actor=request.user)
+        return session_response(request.user)
 
 
 class MemberView(TeamErrorMixin, OwnerMixin, GenericAPIView):

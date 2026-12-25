@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { client, unwrap, type Invitation, type Member, type Role } from "../api";
 import { formatMoment } from "../dates";
 import { useSession, useWorkspace } from "../session";
-import { CopyButton, Dialog, ErrorNote, Field, fieldErrors } from "../ui";
+import { Dialog, ErrorNote, Field, fieldErrors } from "../ui";
 
 const ROLES: Record<Role, string> = {
   owner: "Owner: everything, including the team and API keys",
@@ -136,7 +136,6 @@ export function Team() {
                   <td>{NAMES[invitation.role]}</td>
                   <td className="nowrap">{formatMoment(invitation.expires_at)}</td>
                   <td className="end">
-                    <CopyButton text={invitation.link} label="Copy link" />
                     <button
                       onClick={() => withdraw.mutate(invitation)}
                       disabled={withdraw.isPending}
@@ -199,7 +198,7 @@ function InviteForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
             </select>
           )}
         </Field>
-        <p className="muted">They get a link that works once, for seven days. You can also copy it from this page.</p>
+        <p className="muted">We email them a link that works once, for seven days.</p>
         <ErrorNote error={invite.error} known={["email", "role"]} />
         <footer>
           <button type="button" onClick={onClose}>

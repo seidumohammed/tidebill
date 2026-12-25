@@ -4,7 +4,57 @@
  */
 
 export interface paths {
-    "/api/auth/demo/": {
+    "/api/auth/change-password/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Every other place they are signed in is signed out. */
+        post: operations["auth_change_password_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/check-link/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Whose link this is, so an old one is noticed before typing. */
+        post: operations["auth_check_link_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/delete-account/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth_delete_account_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/forgot-password/": {
         parameters: {
             query?: never;
             header?: never;
@@ -14,15 +64,31 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Enter the demo workspace with one click.
+         * @description Send a link to choose a new password.
          *
-         *     The account can only look.
+         *     The answer never says whether the account exists.
          */
-        post: operations["auth_demo_create"];
+        post: operations["auth_forgot_password_create"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/auth/profile/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["auth_profile_partial_update"];
         trace?: never;
     };
     "/api/auth/register/": {
@@ -34,7 +100,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description The second step: the account, for whoever opened the link. */
         post: operations["auth_register_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/reset-password/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Every other place they are signed in is signed out. */
+        post: operations["auth_reset_password_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -84,6 +168,45 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["auth_sign_out_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-up/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description The first step: send a link to the address.
+         *
+         *     The answer is the same whether or not the address has an account.
+         *     Otherwise anyone could find out who uses Tidebill.
+         */
+        post: operations["auth_sign_up_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/workspaces/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Another business for someone who already has an account. */
+        post: operations["auth_workspaces_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -215,6 +338,23 @@ export interface paths {
          *     API keys are not accepted at all.
          */
         post: operations["workspaces_api_keys_revoke_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_slug}/close/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Delete the business and all its records, for everyone. */
+        post: operations["workspaces_close_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -899,6 +1039,10 @@ export interface components {
             /** @default false */
             immediately: boolean;
         };
+        ChangePasswordRequest: {
+            current_password: string;
+            password: string;
+        };
         ChangePlanRequest: {
             /** Format: uuid */
             plan: string;
@@ -906,6 +1050,14 @@ export interface components {
         Checkout: {
             /** Format: uri */
             url: string;
+        };
+        CloseWorkspaceRequest: {
+            current_password: string;
+            /** @description The business name, typed to confirm. */
+            name: string;
+        };
+        ConfirmRequest: {
+            current_password: string;
         };
         /**
          * @description * `GHS` - Ghanaian cedi
@@ -956,18 +1108,23 @@ export interface components {
          *     * `reminder_14` - Reminder, 14 days late
          *     * `copy` - Copy
          *     * `invitation` - Invitation
+         *     * `sign_up` - Sign-up link
+         *     * `reset` - Password reset
          * @enum {string}
          */
-        EmailKindEnum: "invoice" | "reminder_1" | "reminder_7" | "reminder_14" | "copy" | "invitation";
+        EmailKindEnum: "invoice" | "reminder_1" | "reminder_7" | "reminder_14" | "copy" | "invitation" | "sign_up" | "reset";
+        EmailRequest: {
+            /** Format: email */
+            email: string;
+        };
         /**
          * @description * `queued` - Waiting to send
          *     * `sent` - Sent
          *     * `failed` - Not delivered
          *     * `skipped` - No longer needed
-         *     * `demo` - Not sent, demo only
          * @enum {string}
          */
-        EmailStatusEnum: "queued" | "sent" | "failed" | "skipped" | "demo";
+        EmailStatusEnum: "queued" | "sent" | "failed" | "skipped";
         /**
          * @description * `month` - Monthly
          *     * `year` - Yearly
@@ -984,8 +1141,6 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly expires_at: string;
-            /** @description For passing on by hand if the email does not arrive. */
-            readonly link: string;
         };
         InvitationRequest: {
             /** Format: email */
@@ -1070,6 +1225,20 @@ export interface components {
          * @enum {string}
          */
         LedgerPostingAccountEnum: "receivable" | "paystack" | "outside" | "customer_credit" | "revenue" | "refunds" | "fees";
+        /**
+         * @description * `sign_up` - sign_up
+         *     * `reset` - reset
+         * @enum {string}
+         */
+        LinkKindEnum: "sign_up" | "reset";
+        LinkOwner: {
+            /** Format: email */
+            email: string;
+        };
+        LinkRequest: {
+            kind: components["schemas"]["LinkKindEnum"];
+            token: string;
+        };
         Member: {
             readonly id: number;
             name: string;
@@ -1098,6 +1267,9 @@ export interface components {
             readonly revoked_at: string | null;
             /** @description Shown once. */
             readonly key: string;
+        };
+        NewWorkspaceRequest: {
+            name: string;
         };
         /** @description What the person holding the link sees. */
         OpenInvitation: {
@@ -1256,6 +1428,9 @@ export interface components {
             /** @default 0 */
             trial_days: number;
         };
+        PatchedProfileRequest: {
+            name?: string;
+        };
         /** @description Only what the customer already has on their invoice. */
         PayableInvoice: {
             seller: string;
@@ -1350,9 +1525,8 @@ export interface components {
          */
         RefundStatusEnum: "pending" | "attention" | "processed" | "failed";
         RegisterRequest: {
+            token: string;
             name: string;
-            /** Format: email */
-            email: string;
             password: string;
             workspace_name: string;
         };
@@ -1367,6 +1541,10 @@ export interface components {
             /** Format: int64 */
             amount_minor: number;
             reason: string;
+        };
+        ResetPasswordRequest: {
+            token: string;
+            password: string;
         };
         Revenue: {
             /** Format: date */
@@ -1417,9 +1595,8 @@ export interface components {
         Session: {
             user: components["schemas"]["User"] | null;
             workspaces: components["schemas"]["SessionWorkspace"][];
-            is_demo: boolean;
-            demo_available: boolean;
             registration_open: boolean;
+            contact_email: string;
         };
         SessionWorkspace: {
             name: string;
@@ -1481,14 +1658,107 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    auth_demo_create: {
+    auth_change_password_create: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_check_link_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOwner"];
+                };
+            };
+        };
+    };
+    auth_delete_account_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_forgot_password_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_profile_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedProfileRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -1514,6 +1784,29 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    auth_reset_password_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1580,6 +1873,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    auth_sign_up_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_workspaces_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWorkspaceRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
             };
         };
     };
@@ -1761,6 +2099,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiKey"];
+                };
+            };
+        };
+    };
+    workspaces_close_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseWorkspaceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
                 };
             };
         };
